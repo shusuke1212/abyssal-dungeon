@@ -1,0 +1,142 @@
+tests/browser/camp.cjs
+PASS camp, field preparation, trap, ice and retreat
+tests/bio-combat-test.cjs
+PASS all 2160 generated combat profiles, CTB, independent contributions and deterministic enemy action/MP exhaustion
+tests/bio-master-test.cjs
+PASS 1120 combinations + 1040 neutral combinations, 41040 operation trials, 26 reachable units, comparison rules, five shadows
+tests/campaign.cjs
+PASS corrosion and hammer
+PASS all terrain transitions, thermal shock, nine signature strikes and boss armor
+PASS six armories, zero MP tool routes, loot and reload
+PASS save and resume before trap, consume once, refreeze and retreat
+1 1 70 iron coat
+2 1 70 iron coat
+3 1 70 iron coat
+4 1 70 longsword coat
+5 2 78 longsword mail
+6 3 86 longsword mail
+7 3 86 silver mail
+8 3 86 silver pilgrim
+9 3 86 silver pilgrim
+10 4 94 wardblade pilgrim
+11 5 102 wardblade pilgrim
+12 5 102 rift pilgrim
+13 6 102 rift woven
+14 6 110 rift woven
+15 6 110 seamblade woven
+16 7 118 seamblade woven
+17 7 118 seamblade tracecoat
+18 8 103 bitblade tracecoat
+19 8 85 bitblade tracecoat
+20 8 117 rift runeplate
+21 10 102 rift runeplate
+22 10 102 rift runeplate
+23 11 98 rift voidmail
+24 11 98 rift voidmail
+25 11 98 rift voidmail
+26 13 108 rift voidmail
+27 13 108 rift voidmail
+28 13 108 rift rootmail
+29 13 108 rift rootmail
+30 13 108 rift rootmail
+PASS final floor reload, second ending, new cycle
+PASS extract, implant, mutation drop
+PASS stagger and follow-up
+PASS wing dive, locked intent, brace and desperation
+PASS gallery 1 030003311111100333
+PASS gallery 2 3001100331122332211110000003322330033
+PASS gallery 3 30033000022221110010011333
+PASS gallery 4 3330022111100001133003333111111
+PASS gallery 5 1110000332233000013223300111111
+PASS gallery 6 10011000022333111223333330000
+PASS cover, order limit, bash, healing, resupply, retreat persistence
+PASS 30 floors, saves, repair ending, new cycle
+tests/ctb-test.cjs
+PASS CTB order, ties, ratio, unchanged work under speed change, paralysis/sticky/cold and poison independent of action count
+PASS CTB logical 10-tick pulses, expiry recalculates readiness, lethal interruption and carry-over
+PASS weapon-specific recovery 7/10/15 ticks, baseline nonweapon recovery, stacking speed effects, paralysis during recovery
+tests/digital-test.cjs
+PASS D01
+PASS D02
+PASS D03
+PASS D04
+PASS D05
+PASS D06
+PASS D07
+PASS D08
+PASS D09
+PASS D10
+PASS D11
+PASS D12
+PASS D13
+PASS D14
+PASS D15
+15 digital tests passed
+tests/environment-test.cjs
+PASS 21 physical, 15 digital, valid coordinates
+PASS P01 freeze and thaw
+PASS P02 poison resistance
+PASS P03 lava cooling
+PASS P04 drying
+PASS P05
+PASS P06
+PASS P07
+PASS P08
+PASS P09
+PASS P10 rubble
+PASS P11 genWater
+PASS P11 genLava
+PASS P11 genMud
+PASS P12 collapse/repair/root
+PASS P18 collapse/repair/root
+PASS P13 gas purification retains fog
+PASS P14 fog and darkness
+PASS P15 fire water vapor
+PASS P16 sandstorm
+PASS P17 electrical
+PASS P19 slime
+PASS P20 barrier
+23 tests passed
+tests/floor-plane-test.cjs
+PASS floor projection: 180 round trips, four raster views, six material mappings
+tests/monster-visual-test.cjs
+PASS all 2160 visual combinations, 18 legacy mappings, 6 shape masks + 54 cached material bodies, state overlays
+tests/obstacle-contact-test.cjs
+PASS seven asset contact anchors, 90 projection cases
+tests/physical-lab-test.cjs
+PASS lab rules, state isolation, unknown/null, cooling, electricity, time, repair, all 17 operations
+PASS v4.7 initial conditions, pool freezing, combustion heat, water flow, acceleration, immutable history, 19 operations
+tests/physical-master-test.cjs
+PASS master definitions, all 18 enemies, 28 gear, 21 obstacles, transitions, unknown/null/zero, immutability, spell references
+tests/shared-reactions-test.cjs
+PASS shared physical criteria, terrain conversion, creature damage, phases, resistance, power-stop, CTB status and null/unknown
+tests/skill-tree-test.cjs
+PASS 56 nodes, valid prerequisites, locked/available/learned, all reachable
+tests/stationary-environment-test.cjs
+PASS v5.6 B3 integrated magic reactions, corrosion CTB, information immunity, power-stop victory and liquid freeze
+PASS generated creatures: B3 stats, CTB speed, HP/defense/MP, actual enemy spell, immutable bench, restored player and trial records
+PASS integrated weapon load 700/1000/1500, guard unchanged, haste/slow, expiry, mid-recovery paralysis with poison
+PASS exact same combat result: immediate vs 60s menu wait + 10s simulated animation delay per command
+PASS CTB logical pulses, no damage during real-time input wait or magic menu, poison, antidote, lethal pulse and speed ratio
+PASS composite battle display, original art toggle, unchanged HP and identity
+PASS B3 integrated menu: paired neutral comparison, custom classification, clock effects, reset, navigation and enemy shadow removal
+PASS world time: stationary corrosion, live menu, redraw, reset, acceleration, traversal, poison DOT, background pause and combat input wait (mock DOM/canvas)
+tests/world-clock-test.cjs
+PASS fixed time steps, catch-up, background pause, reset, clock format
+tests/browser/arsenal.cjs
+PASS weapon change, cooling and thermal shock
+tests/browser/bio-reactions-browser-test.cjs
+PASS Chromium mobile viewport: B3 metal corrosion/fire resistance, information power stop, water freezing, no page errors
+tests/browser/continue.cjs
+PASS save and reload { width: 390, height: 844 }
+PASS save and reload { width: 1366, height: 768 }
+tests/browser/encounter.cjs
+PASS portrait, sword arts and posture
+tests/browser/party.cjs
+PASS loft, sword and ally guard
+tests/browser/stage.cjs
+PASS real-time spell, death cue, inventory, mute and scene music [ 'hit', 'attack', 'hit', 'attack', 'hit', 'death' ]
+tests/browser/stationary-browser-test.cjs
+PASS Chromium: clock-driven corrosion with stationary player, reset, time acceleration, traversal, normal-mode clock, no page errors
+tests/browser/tactics.cjs
+PASS mobile targeting, armor corrosion, field spell and hammer signature

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#100e0d">
+<title>魔法と剣の深層迷宮｜石門の迷宮</title>
+<link rel="stylesheet" href="css/game.css?v=rc4">
+<script defer src="js/physical-master.js?v=0.3"></script>
+<script defer src="js/chapter.js?v=rc4"></script>
+<script defer src="js/environment.js?v=5.6"></script>
+<script defer src="js/digital.js?v=4.9"></script>
+<script defer src="js/skill-tree.js?v=rc4"></script>
+<script defer src="js/obstacle-art.js?v=4.6"></script>
+<script defer src="js/floor-plane.js?v=rc4"></script>
+<script defer src="js/bio-master.js?v=0.2"></script>
+<script defer src="js/bio-combat.js?v=0.1"></script>
+<script defer src="js/bio-lab.js?v=0.2"></script>
+<script defer src="js/monster-shadow.js?v=0.2"></script>
+<script defer src="js/monster-visual.js?v=0.1"></script>
+<script defer src="js/dungeon.js?v=rc4"></script>
+<script defer src="js/sound.js?v=rc4"></script>
+<script defer src="js/magic-vfx.js?v=rc4"></script>
+<script defer src="js/world-clock.js?v=rc4"></script>
+<script defer src="js/ctb.js?v=0.3"></script>
+<script defer src="js/blade.js"></script>
+<script defer src="js/stage.js"></script>
+<script defer src="js/game.js?v=rc4"></script>
+</head>
+<body>
+<main class="game">
+<header class="mast"><div><small>ABYSSAL DUNGEON</small><strong>魔法と剣の深層迷宮</strong></div><div class="mast-actions"><button id="skillTree" type="button">魔法研究</button><button id="dev" type="button" hidden>開発</button><button id="sound" type="button" aria-pressed="true">音あり</button></div></header>
+<section class="viewport" aria-label="迷宮">
+<canvas id="view" width="480" height="460" aria-hidden="true"></canvas>
+<div class="shade"></div>
+<div class="location"><div class="eyebrow" id="floor">B1F <span>／</span> THE VESTIBULE</div><b id="place">石門の回廊</b><small id="worldTime" class="world-time">経過 00:00:00</small></div>
+<div id="compass" class="compass" aria-label="方角">N</div>
+<canvas id="map" width="108" height="108" aria-label="探索済みの地図"></canvas>
+<div id="foe" class="foe" hidden><div id="foeBody" class="foe-body"><canvas id="foeGraphic" width="320" height="380" aria-hidden="true" hidden></canvas></div><div class="foe-caption"><b id="foeName"></b><div id="poise"></div><div class="meter"><i id="foeHp"></i></div></div></div>
+<button type="button" id="foeArtToggle" class="foe-art-toggle" hidden>外見：合成</button>
+<canvas id="magicVfx" aria-hidden="true"></canvas>
+<canvas id="blade" aria-hidden="true" hidden></canvas>
+<canvas id="actionLayer" aria-hidden="true"></canvas>
+<div id="effect" class="effect" aria-hidden="true"></div>
+<div id="note" class="note" role="status"></div>
+</section>
+<section class="resources" aria-label="ステータス">
+<div><div class="stat"><b>生命</b><span id="hpValue"></span></div><div class="meter life"><i id="hp"></i></div></div>
+<div><div class="stat"><b>魔力</b><span id="mpValue"></span></div><div class="meter mana"><i id="mp"></i></div></div>
+<div><div class="stat"><b id="xpLabel">経験</b><span id="xpValue"></span></div><div class="meter xp"><i id="xp"></i></div></div>
+</section>
+<section class="deck">
+<div class="deck-head"><div><div class="eyebrow" id="mode">EXPLORATION</div><b id="objective"></b></div><span id="gear" class="gear">鉄の剣</span></div>
+<div id="ctbOrder" class="ctb-order" hidden></div>
+<div class="commands" id="commands"></div>
+<div class="spell-status" id="spellStatus" role="status"></div>
+<p class="hint" id="hint"></p>
+</section>
+<section class="opening" id="opening">
+<div class="opening-content">
+<div class="eyebrow">ABYSSAL DUNGEON <span>／</span> CHAPTER I–VI</div>
+<h1>魔法と剣の<br>深層迷宮</h1>
+<div class="sub">石門の迷宮</div>
+<p>消えた二人を追い、地下三十階へ。<br>どうしても、もう一人の名前が思い出せない。</p>
+<button class="primary" id="start">野営地から始める <span>›</span></button>
+<button class="secondary" id="continueGame">続きから・記録の読込 <span>›</span></button><details id="extras"><summary>実験室・章別の試遊</summary>
+<button class="secondary" id="testB1">B1F 物理障害物試験（21区画）<span>›</span></button>
+<button class="secondary" id="testB2">B2F デジタル障害物試験（15種）<span>›</span></button>
+<button class="secondary" id="testB3">B3F 生体実験場（26個体）<span>›</span></button>
+<button class="secondary" id="startFourth">第4章 B16Fから試す <span>›</span></button>
+<button class="secondary" id="startThird">第3章 B11Fから試す <span>›</span></button>
+<button class="secondary" id="startDeep">第2章 B6Fから試す <span>›</span></button>
+<button class="secondary" type="button" onclick="location.href='physical-lab.html?v=47'">物性実験室（研究用） <span>›</span></button>
+<button class="secondary" id="startDev">開発者モード <span>›</span></button>
+</details>
+</div>
+</section>
+<section class="dialog-layer" id="modal" hidden><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle">
+<div class="eyebrow" id="dialogKicker"></div><h2 id="dialogTitle"></h2><p id="dialogText"></p>
+<div id="dialogFields"></div><div class="dialog-buttons" id="dialogButtons"></div>
+</div></section>
+</main>
+</body>
+</html>

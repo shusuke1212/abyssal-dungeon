@@ -1,0 +1,18 @@
+const assert=require('node:assert/strict');global.window=global;require('../js/environment.js');require('../js/chapter.js');require('../js/digital.js');const E=Environment;let count=0;const check=(n,f)=>{f();count++;console.log('PASS '+n)};const make=id=>E.create(id),cast=(s,id,p={})=>E.cast(s,id,p);
+check('21 physical, 15 digital, valid coordinates',()=>{for(const [i,n] of [[0,21],[1,15]]){const f=Chapter.floors[i];assert.equal(Object.keys(f.obstacles).length,n);for(const [k,o] of Object.entries(f.obstacles)){const [x,y]=k.split(',').map(Number);assert.equal(f.map[y][x],'Q');if(!i)assert.ok(E.names[o.id]);}}});
+check('P01 freeze and thaw',()=>{let s=make('P01');cast(s,'cool');assert.equal(E.blocked(s),false);E.tick(s,8);assert.equal(E.blocked(s),true)});
+check('P02 poison resistance',()=>{let s=make('P02');assert.ok(E.hazard(s,{},true).damage);cast(s,'purify');assert.equal(E.hazard(s,{},true).damage,0)});
+check('P03 lava cooling',()=>{let s=make('P03');assert.ok(E.hazard(s,{},true).damage);cast(s,'cool');assert.equal(s.kind,'solid')});
+check('P04 drying',()=>{let s=make('P04');cast(s,'dry');assert.equal(s.kind,'ground')});
+for(const [id,magic] of [['P05','rot'],['P06','corrode'],['P07','dry'],['P08','sublime'],['P09','weather']])check(id,()=>{let s=make(id);cast(s,magic);E.tick(s,4);assert.equal(E.blocked(s),false)});
+check('P10 rubble',()=>{let s=make('P10');for(const m of ['harden','rot','corrode','weather'])cast(s,m);assert.equal(E.blocked(s),false)});
+for(const [m,k,m2] of [['genWater','water','cool'],['genLava','lava','cool'],['genMud','mud','dry']])check('P11 '+m,()=>{let s=make('P11');assert.ok(E.hazard(s,{},true,true).fatal);cast(s,m);assert.equal(s.kind,k);cast(s,m2);assert.equal(E.blocked(s),false);assert.equal(E.hazard(s,{},true).damage,0)});
+for(const id of ['P12','P18'])check(id+' collapse/repair/root',()=>{let s=make(id);assert.ok(E.hazard(s,{},true,true,()=>0).fatal);s=make(id);cast(s,'repair');assert.equal(E.hazard(s,{},true,true,()=>0).fatal,false);s=make(id);cast(s,'genPlant');E.tick(s,4);assert.equal(s.strength,100);assert.equal(s.missing,false)});
+check('P13 gas purification retains fog',()=>{let s=make('P13');assert.ok(E.hazard(s,{},true).damage);cast(s,'purify');assert.equal(E.visibility(s,{}),'mist');cast(s,'air');assert.equal(E.visibility(s,{}),'')});
+check('P14 fog and darkness',()=>{let s=make('P14');cast(s,'dry');assert.equal(E.visibility(s,{}),'');s=make('P14B');assert.equal(E.visibility(s,{}),'dark');cast(s,'light');assert.equal(E.visibility(s,{}),'')});
+check('P15 fire water vapor',()=>{let s=make('P15');assert.ok(E.hazard(s,{},true).damage);cast(s,'genWater');assert.equal(s.kind,'vapor');E.tick(s,4);assert.equal(s.kind,'ground')});
+check('P16 sandstorm',()=>{let s=make('P16');assert.ok(E.slow(s,{}));assert.ok(E.hazard(s,{},true).damage);cast(s,'water');assert.equal(E.slow(s,{}),false)});
+check('P17 electrical',()=>{let s=make('P17'),p={};assert.ok(E.hazard(s,p,true).damage);assert.ok(p.paralysis);cast(s,'discharge');assert.equal(s.kind,'ground')});
+check('P19 slime',()=>{let s=make('P19'),p={};E.hazard(s,p,true);assert.ok(E.slow(null,p));cast(s,'water',p);assert.equal(E.slow(null,p),false)});
+check('P20 barrier',()=>{let s=make('P20');assert.equal(E.hazard(s,{},true).mp,5);cast(s,'manaCut');E.tick(s,9);assert.equal(E.blocked(s),false);s=make('P20');for(let i=0;i<3;i++)cast(s,'manaDisrupt');assert.equal(E.blocked(s),false)});
+console.log(count+' tests passed');

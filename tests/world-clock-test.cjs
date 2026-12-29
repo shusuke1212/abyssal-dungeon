@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict');
+require('../js/world-clock.js');
+let now=0,calls=[];
+const c=WorldClock.create(n=>calls.push(n),{now:()=>now});
+const advance=ms=>{now+=ms;c.poll();};
+advance(10000);assert.deepEqual(calls,[]);
+c.resume();advance(999);assert.equal(c.ticks,0);
+advance(1);assert.deepEqual(calls,[1]);advance(2500);assert.deepEqual(calls,[1,2,3]);
+c.pause();advance(60000);assert.equal(c.ticks,3);
+c.resume();advance(499);assert.equal(c.ticks,3);advance(1);assert.equal(c.ticks,4);
+c.reset();assert.equal(c.ticks,0);c.resume();advance(1000);assert.equal(c.ticks,1);
+assert.equal(WorldClock.format(3661),'01:01:01');
+console.log('PASS fixed time steps, catch-up, background pause, reset, clock format');

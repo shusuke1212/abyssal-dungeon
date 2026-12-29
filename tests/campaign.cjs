@@ -1,0 +1,250 @@
+const assert=require('node:assert/strict');
+global.window=global;
+const noop=()=>{};
+let mainDraws=0,now=0,poll;
+global.performance={now:()=>now};global.setInterval=(fn)=>{poll=fn;return 1;};
+const advance=(ms)=>{now+=ms;poll();};
+const listeners={};
+const ctx=new Proxy({}, {get(t,k){if(k==='createImageData')return (w,h)=>({width:w,height:h,data:new Uint8ClampedArray(w*h*4)});if(k==='createLinearGradient'||k==='createRadialGradient')return ()=>({addColorStop:noop});return t[k]??noop;}});
+class Element{
+ constructor(tag='div'){this.tag=tag;this.dataset={};this.children=[];this.style={};this.classList={toggle:noop,add:noop,remove:noop};this.hidden=true;this.events={};this.width=108;this.height=108;this._text='';this.value='';}
+ set textContent(t){this._text=t;this.children=[];}
+ get textContent(){return this._text+this.children.map(x=>x.textContent).join('');}
+ append(...x){this.children.push(...x);}
+ replaceChildren(...x){this.children=x;this._text='';this.value='';}
+ addEventListener(k,fn){this.events[k]=fn;}
+ click(){assert.ok(!this.disabled);return this.events.click?.();}
+ focus(){}
+ setAttribute(){}
+ getContext(){return ctx;}
+}
+const nodes=new Map();
+function get(id){if(!nodes.has(id))nodes.set(id,new Element());return nodes.get(id);}
+get('view').width=480;get('view').height=460;get('view').getContext=()=>new Proxy(ctx,{get(t,k){if(k==='putImageData')return ()=>{mainDraws++;};return t[k];}});
+global.document={getElementById:get,querySelector:s=>get(s.replace(/^#/,'')),createElement:t=>new Element(t),addEventListener:(k,fn)=>{listeners[k]=fn;}};
+global.matchMedia=()=>({matches:true});global.requestAnimationFrame=()=>1;
+global.Image=class{constructor(){this.complete=true;this.naturalWidth=640;}};
+global.localStorage={getItem:()=>null};
+global.DungeonSound={play:noop,wake:noop};global.MagicVFX={clear:noop,play:async()=>{},finish:async()=>{}};
+for(const file of ['physical-master','chapter','environment','digital','skill-tree','floor-plane','obstacle-art','bio-master','bio-combat','bio-lab','monster-shadow','monster-visual','world-clock','ctb'])require('../js/'+file+'.js');
+const find=(root,pred)=>pred(root)?root:root.children.map(e=>find(e,pred)).find(Boolean);
+const click=(parent,name)=>{const b=find(get(parent),e=>e.tag==='button'&&e._text===name);assert.ok(b,name);return b.click();};
+const command=n=>click('commands',n);
+const cast=n=>{command('魔法');const search=find(get('dialogFields'),e=>e.tag==='input');search.value=n;search.events.input();click('dialogFields',n);};
+const fs=require("node:fs");
+eval(fs.readFileSync(require.resolve('../js/dungeon.js'),'utf8').replace('function draw(time,bob) {','function draw(time,bob) {return;'));
+const storage=new Map();
+global.localStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)};
+global.setTimeout=(fn,t)=>{now+=t;fn()};
+const code=fs.readFileSync(require.resolve('../js/game.js'),'utf8');
+eval(code.replace('function drawFoeGraphic(){','function drawFoeGraphic(){return;').replace('  title();\n  setInterval','  window.test={get run(){return run},get foe(){return enemy},act,damageFor,fields,signature,plan,balconies,patterns,beginBattle,move,enter,inspect,encode,decode,resumeGame,saveGame,finish,clock};title();\n  setInterval'));
+const G=global.test,D=Dungeon;
+const first=()=>get('dialogButtons').children[0].click();
+const dirs=[[0,-1],[1,0],[0,1],[-1,0]];
+function path(target){
+ const m=Chapter.floors[G.run.floor].map;
+ const seen=new Set(),q=[[D.position().x,D.position().y,[]]];
+ for(const [x,y,steps] of q){
+  if(x+','+y===target)return steps;
+  if(seen.has(x+','+y))continue;
+  seen.add(x+','+y);
+  dirs.forEach(([a,b],i)=>{
+   const k=(x+a)+','+(y+b);
+   if(k===target||!'#QXF'.includes(m[y+b]?.[x+a]||'#'))q.push([x+a,y+b,steps.concat(i)]);
+  });
+ }
+}
+async function walk(k){
+ const steps=path(k);assert.ok(steps,k);
+ for(const d of steps){
+  while(D.position().dir!==d)D.turn(1);
+  await G.move(1);
+  for(let i=0;G.foe;i++){
+   const e=G.foe,r=G.run;
+   assert.ok(i<45&&r.hp>0&&get('modal').hidden,[e.name,r.hp,r.corruption,get('dialogTitle').textContent].join('/'));
+   let action='sword';
+   if(e.art==='root')action=i<3?'cut':'guard';
+   else if(e.art==='dragon'&&r.corruption<100)action='cut';
+   else if(e.art==='keeper'&&r.hp>Math.ceil((70+8*(r.level-1))*.08))action='cut';
+   else if(r.floor>=20&&r.hp<65&&r.shards)action='shard';
+   else if(e.art==='keeper'&&r.hp>Math.floor((70+8*(r.level-1))/2))action='guard';
+   else if(e.glitch)action='replace';
+   else if(e.boss&&r.mp>=4&&r.floor<20)action='magic';
+   else if(r.floor>=20&&r.hp>25)action='cut';
+   else if(r.hp<40&&r.tonics&&r.floor<20)action='tonic';
+   else if(r.hp<44&&r.mp>=5&&r.floor<20)action='heal';
+   await G.act(action);
+  }
+ }
+}
+(async()=>{
+ get('start').click();
+ // RC4-shaped save with neither armory fixtures nor starter weapons.
+ for(const id of ["knife","hatchet","hammer"])G.run.loot.delete(id);
+ for(const progress of G.run.progress){
+   delete progress.environment["1,8"];delete progress.environment["7,8"];
+ }
+ G.resumeGame(G.encode());assert.ok(G.run.loot.has("hammer"));
+ for(let i=0;i<30;i+=5){
+   G.enter(i,"",{x:7,y:7,dir:2});
+   const f=Chapter.floors[i],env=G.run.progress[i].environment;
+   assert.ok(Environment.blocked(env["1,8"]));
+   const west=env["1,8"];
+   Environment.cast(west,west.kind==="metal"?"corrode":"weather",{});
+   Environment.tick(west,60);
+   assert.ok(!Environment.blocked(west),west.id);
+   G.run.weapon=env["7,8"].kind==="icewall"?"hammer":"hatchet";
+   G.run.mp=0;
+   G.inspect();first();
+   assert.ok(!Environment.blocked(env["7,8"]));
+   await G.move(1);await G.move(1);D.turn(1);
+   for(let n=0;n<5;n++)await G.move(1);
+   assert.equal(D.key(),"2,9");
+   G.inspect();first();
+   assert.equal(G.run.weapon,f.treasure["2,9"]);
+   G.resumeGame(G.encode());
+   assert.equal(D.key(),"2,9");
+   assert.equal(G.run.weapon,f.treasure["2,9"]);
+ }
+ get("start").click();G.enter(0,"");
+ G.run.weapon="hammer";
+ await G.beginBattle("goblin",1);
+ const base=G.damageFor("sword");
+ await G.act("corrode");
+ assert.ok(G.foe.brittle&&G.damageFor("sword")>base*1.7);
+ await G.act("sword","swift");assert.ok(!G.foe?.brittle);
+ console.log("PASS corrosion and hammer");
+ const begin=async()=>{
+   get("start").click();G.enter(0,"");await G.beginBattle("beast",1);
+ };
+ for(const [field,rows] of Object.entries(G.fields)){
+   for(const [id,next] of rows){
+     await begin();G.foe.field=field;
+     await G.act("terrain",id);
+     assert.equal(G.foe.field,next,field+"/"+id);
+     assert.equal(G.run.mp,16-(id==="sword"?0:Environment.spells[id][1]));
+   }
+ }
+ await begin();G.foe.field="water";
+ await G.act("terrain","cool");assert.ok(G.foe.chilled);
+ const preHeat=G.foe.hp;
+ await G.act("terrain","heat");
+ assert.equal(preHeat-G.foe.hp,18);assert.ok(!G.foe.chilled);
+ const names=new Set();
+ for(const [id,item] of Object.entries(Chapter.gear)){
+   if(!item.perk)continue;
+   await begin();G.run.weapon=id;G.foe.aim=1;
+   names.add(G.signature().name);
+   await G.act("sword","special");
+   assert.equal(G.foe.parts[1].hp,id==="pick"?0:2,id);
+ }
+ assert.equal(names.size,9);
+ console.log("PASS all terrain transitions, thermal shock, nine signature strikes and boss armor");
+ console.log("PASS six armories, zero MP tool routes, loot and reload");
+ get("start").click();G.enter(0,"",{x:1,y:5,dir:1});
+ command("仕込み");first();
+ click("dialogButtons","泉招き → 水たまり");click("dialogButtons","準備を終える");
+ G.resumeGame(G.encode());
+ assert.deepEqual(G.run.progress[0].sites["2,5"],{trap:"snare",field:"water"});
+ assert.equal(G.run.kit.snare,0);
+ await G.move(1);
+ assert.equal(G.foe.field,"water");
+ assert.equal(G.run.progress[0].sites["2,5"].trap,undefined);
+ await G.act("terrain","cool");await G.act("flee");
+ G.resumeGame(G.encode());await G.move(1);
+ assert.equal(G.foe.field,"ice");assert.ok(!G.foe.skip);
+ console.log("PASS save and resume before trap, consume once, refreeze and retreat");
+ get('start').click();
+ for(let i=0;i<5;i++)await G.move(1);
+ first();
+ for(let n=0;n<30;n++){
+  const r=G.run,f=Chapter.floors[n];
+  console.log(n+1,r.level,r.hp,r.weapon,r.armor);
+  assert.equal(r.floor,n);
+  advance(1250);G.saveGame();const raw=storage.get("abyss.campaign.1");assert.ok(raw);
+  const state=G.decode(raw);assert.equal(state.run.floor,n);
+  assert.throws(()=>G.decode(raw.slice(0,-2)));
+  if(n===0||n===1||n===18){
+   G.resumeGame(raw);assert.equal(G.run.floor,n);
+   assert.deepEqual(G.clock.snapshot(),state.time);
+   assert.deepEqual(D.position(),state.pose);
+   assert.deepEqual(G.run.progress[n].environment,state.run.progress[n].environment);
+  }
+  for(const k of Object.keys(f.treasure||{})){
+   if(!path(k))continue;
+   await walk(k);G.inspect();
+   if(!get('modal').hidden)first();
+  }
+  const y=f.map.findIndex(row=>row.includes('X'));
+  await walk(f.map[y].indexOf('X')+','+y);
+  assert.ok(!get('modal').hidden,get('note').textContent);
+  first();
+ }
+ assert.equal(get('dialogTitle').textContent,'最後の門守');
+ first();assert.equal(G.run.deepest,0);
+ G.resumeGame(storage.get("abyss.campaign.1"));
+ assert.equal(G.run.floor,29);await walk("7,1");
+ click("dialogButtons","門を壊す");
+ assert.equal(get('dialogTitle').textContent,'三人目の足音');
+ first();assert.equal(G.run.deepest,0);
+ console.log("PASS final floor reload, second ending, new cycle");
+ get("startThird").click();await G.beginBattle("errbat",1);assert.ok(G.foe.glitch);await G.act("replace");assert.equal(G.run.bugs,1);assert.equal(G.foe.glitch,false);await G.act("inject");assert.ok(G.foe.mutated);assert.equal(G.run.bugs,0);await G.act("replace");for(let i=0;i<12&&G.foe;i++)await G.act("sword");assert.equal(G.run.shards,2);console.log("PASS extract, implant, mutation drop");
+ get("startDeep").click();await G.beginBattle("beast",1);await G.act("sword","split");assert.equal(G.foe.balance,3);await G.act("sword","split");assert.ok(G.foe.opening);const before=G.foe.hp;await G.act("sword");assert.equal(before-G.foe.hp,Math.ceil(23*1.6));assert.equal(G.foe.opening,false);console.log("PASS stagger and follow-up");
+ get("startThird").click();await G.beginBattle("errbat",1);
+ assert.equal(G.plan().kind,"dive");
+ G.foe.turn++;G.foe.balance=1;
+ assert.equal(G.plan().kind,"brace");
+ G.foe.balance=4;assert.equal(G.plan().kind,"brace");
+ G.foe.turn++;G.foe.hp=1;assert.equal(G.plan().kind,"heavy");
+ console.log("PASS wing dive, locked intent, brace and desperation");
+ for(let c=0;c<6;c++){
+   get('start').click();G.enter(c*5,'');
+   command('星見の回廊');first();
+   const map=G.balconies[c],order=G.patterns[c];
+   const visited=new Set(),q=[[4,7,0,[]]];
+   let route;
+   for(const [x,y,count,steps] of q){
+     if(visited.has([x,y,count].join()))continue;
+     visited.add([x,y,count].join());
+     if(map[y][x]==='X'){route=steps;break;}
+     dirs.forEach(([dx,dy],d)=>{
+       const ch=map[y+dy][x+dx];
+       if(ch==='#'||ch==='X'&&count!==3)return;
+       const next=count===3||!'012'.includes(ch)?count:order[count]===ch?count+1:Number(ch===order[0]);
+       q.push([x+dx,y+dy,next,steps.concat(d)]);
+     });
+   }
+   assert.ok(route,"tower "+c);
+   let restored=false;
+   for(const d of route){
+     while(D.position().dir!==d)D.turn(1);
+     await G.move(1);
+     if(!restored&&G.run.progress[c*5].loft.step===1){
+       const pose=D.position();G.saveGame();G.resumeGame(storage.get('abyss.campaign.1'));
+       assert.deepEqual(D.position(),pose);assert.equal(G.run.progress[c*5].loft.step,1);restored=true;
+     }
+   }
+   assert.ok(restored);assert.equal(D.current(),'C');assert.equal(G.run.progress[c*5].loft.step,3);
+   console.log('PASS gallery',c+1,route.join(''));
+ }
+ get('start').click();await G.beginBattle('goblin',1);
+ command("仲間に指示");click("dialogButtons","かばう");
+ assert.ok(G.foe.allies.cover);assert.ok(G.foe.allies.ordered);
+ const hp=G.run.hp;await G.act("guard");
+ assert.equal(G.run.hp,hp);assert.ok(G.foe.allies.shield<16);
+ command("仲間に指示");click("dialogButtons","盾打ち");
+ assert.equal(G.foe.balance,2);
+ await G.act('guard');
+ G.run.hp=30;G.run.mp=3;
+ command("仲間に指示");click("dialogButtons","祈り");
+ assert.equal(G.run.hp,48);assert.equal(G.foe.allies.mana,4);
+ await G.act('guard');
+ const mp=G.run.mp;
+ command("仲間に指示");click("dialogButtons","灯火の補給");
+ assert.equal(G.run.mp,mp+5);assert.equal(G.foe.allies.mana,0);
+ const encounter=D.key();await G.act('flee');
+ D.relocate(encounter);await G.beginBattle("goblin",1);
+ assert.equal(G.foe.allies.mana,0);
+ console.log('PASS cover, order limit, bash, healing, resupply, retreat persistence');
+ console.log('PASS 30 floors, saves, repair ending, new cycle');
+})().catch(e=>{console.error(e);process.exitCode=1});

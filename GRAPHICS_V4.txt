@@ -1,0 +1,5 @@
+ART v4: floor projection correction
+Normal floor seams and all indoor floor hazards are rasterized on the same world-coordinate plane. Each tile occupies exactly one map cell and rotates with the camera. Wall bases use the same plane height. Floor fixtures no longer draw a second independent trapezoid. D02 is a floor void. Existing floor scene crops are sampled in the central foreground; they are provisional rather than native orthographic textures. No changes to magic or hazard rules.
+Validation: JS syntax, existing physical/digital/skill tree tests, floor projection/raster tests. Browser display check separately documented in delivery message.
+
+ART v4.1: index.html now loads floor-plane.js before dungeon.js; cache version updated. Browser navigation blocked in test environment.

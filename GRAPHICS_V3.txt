@@ -1,0 +1,6 @@
+ART v3: Generated image sheets cropped by visual content (not their printed IDs).
+33 added WebP files: 13 floor textures, 5 atmospheric overlays, 15 digital overlays.
+Existing seven object sprites retained. D05 is invisible until revealed; darkness remains procedural.
+Slime is a provisional derivative of the purple liquid texture; cracked floor and sand use adapted textures.
+Existing mechanics unchanged. Original particles retained over textures; floor textures drawn in perspective strips.
+Browser in-game visual verification not performed. Existing environment, digital and skill-tree tests pass.
