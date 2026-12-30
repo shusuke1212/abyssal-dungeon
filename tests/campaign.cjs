@@ -37,7 +37,7 @@ const storage=new Map();
 global.localStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)};
 global.setTimeout=(fn,t)=>{now+=t;fn()};
 const code=fs.readFileSync(require.resolve('../js/game.js'),'utf8');
-eval(code.replace('function drawFoeGraphic(){','function drawFoeGraphic(){return;').replace('  title();\n  setInterval','  window.test={get run(){return run},get foe(){return enemy},act,attackPower,researchLeft,returnCost,damageFor,fields,signature,plan,balconies,patterns,beginBattle,move,enter,inspect,encode,decode,resumeGame,saveGame,finish,clock};title();\n  setInterval'));
+eval(code.replace('function drawFoeGraphic(){','function drawFoeGraphic(){return;').replace('  title();\n  setInterval','  window.test={get run(){return run},get foe(){return enemy},act,enemyAction,takeShard,waitLabel,attackPower,researchLeft,returnCost,damageFor,fields,signature,plan,balconies,patterns,beginBattle,move,enter,inspect,encode,decode,resumeGame,saveGame,finish,clock};title();\n  setInterval'));
 const G=global.test,D=Dungeon;
 const first=()=>get('dialogButtons').children[0].click();
 const dirs=[[0,-1],[1,0],[0,1],[-1,0]];
@@ -166,6 +166,23 @@ async function walk(k){
    assert.equal(get("modal").hidden,false);first();assert.equal(G.run.floor,n+1);
  }
  console.log("PASS six alternate routes to stairs");
+ assert.equal(G.waitLabel(1000),"待ち時間は標準");
+ assert.equal(G.waitLabel(500),"待ち時間は標準の半分");
+ assert.equal(G.waitLabel(1460),"待ち時間は標準の146％");
+ get("start").click();G.enter(20,"");
+ G.run.shards=1;G.run.hp=67;G.run.mp=15;G.run.corruption=997;
+ assert.equal(G.takeShard(),"グリッチ片を使った。生命が3、魔力が1回復し、汚染が2増えた。");
+ assert.deepEqual([G.run.hp,G.run.mp,G.run.corruption,G.run.shards],[70,16,999,0]);
+ await begin();G.foe.guarding=true;G.foe.turn=1;G.foe.balance=2;
+ const previousHP=G.run.hp;
+ await G.enemyAction();
+ assert.ok(G.foe.opening);
+ assert.ok(get("note").textContent.includes(G.foe.name+"の強打を防いで敵の体勢を崩した。あなたは"+(previousHP-G.run.hp)+"ダメージを受けた。"));
+ await begin();G.foe.turn=0;G.run.hp=2;
+ await G.enemyAction();
+ assert.equal(G.run.hp,0);
+ assert.ok(get("note").textContent.includes(G.foe.name+"の攻撃で、あなたの生命が2減った。"));
+ console.log("PASS wait labels, capped recovery, guard break and remaining HP limit");
  const names=new Set();
  for(const [id,item] of Object.entries(Chapter.gear)){
    if(!item.perk)continue;

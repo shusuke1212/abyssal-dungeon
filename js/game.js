@@ -43,6 +43,11 @@
   const xpGoal=()=>20+run.level*8;
   const power=()=>Math.max(1,Math.floor((run.attackOverride??(12+(run.level-1)*2+gear[run.weapon].power))*(run.environmentBody?.changed?.5:1)-(run.environmentBody?.loss?4:0)));
   const actionLoad=kind=>kind==="sword"?gear[run.weapon].actionLoad??CTB.WORK:CTB.WORK;
+  function waitLabel(work){
+    if(developer)return "負荷 "+work;
+    const ratio=work===CTB.WORK?"標準":work===CTB.WORK/2?"標準の半分":"標準の"+(work*100/CTB.WORK)+"％";
+    return "待ち時間は"+ratio;
+  }
   const armor=()=>Math.max(0,Math.floor((run.defenseOverride??gear[run.armor].power)*(run.environmentBody?.changed?2:1)));
   const record=()=>run.progress[run.floor];
   const floor=()=>floors[run.floor];
@@ -385,7 +390,7 @@
       $("foeArtToggle").hidden=!enemy.limit||!hasLR();
       $("foeArtToggle").disabled=busy;
       $("foeArtToggle").textContent="剣技  ›";
-      $("poise").textContent=enemy.limit?(enemy.opening?"崩し成功  ／  次の斬撃 ×1.6":"体勢  "+"◆".repeat(enemy.balance)+"◇".repeat(enemy.limit-enemy.balance))+(enemy.brittle?"　脆化":"")+(enemy.chilled?"　冷却":"")+(enemy.veil?"　半減":"")+(targetPart()?"　"+targetPart().name+targetPart().hp:""):"";
+      $("poise").textContent=enemy.limit?(enemy.opening?"敵がよろめいた！ 次の武器攻撃は威力1.6倍。":"体勢  "+"◆".repeat(enemy.balance)+"◇".repeat(enemy.limit-enemy.balance))+(enemy.brittle?"　もろい":"")+(enemy.chilled?"　冷却":"")+(enemy.veil?"　半減":"")+(targetPart()?"　"+targetPart().name+targetPart().hp:""):"";
       $("foe").dataset.intent=enemy.glitch?"curse":upcoming().includes("強打")?"heavy":"normal";
       return;
     }
@@ -510,12 +515,12 @@
   const fieldNames={water:"水たまり",ice:"氷床",rock:"岩盤",wood:"枯れ枝",metal:"鉄床",sand:"砂地",steam:"蒸気",ash:"灰",spent:"乾いた床"};
   // Spell, resulting terrain, outcome, damage multiplier, poise damage.
   const fields={
-    water:[["cool","ice","冷却・崩し2",0,2],["electric","spent","感電・崩し2",1.6,2],["heat","steam","蒸気で次の被害半減",1,0]],
+    water:[["cool","ice","冷却で敵の体勢を2削る",0,2],["electric","spent","感電で敵の体勢を2削る",1.6,2],["heat","steam","蒸気で次の被害半減",1,0]],
     ice:[["heat","spent","融解・冷却中は倍撃",1,0],["sword","spent","氷片で装甲を2削る",1.2,1]],
-    rock:[["weather","sand","砂礫で脆化・崩し2",.8,2]],
+    rock:[["weather","sand","砂礫で敵をもろくし、体勢を2削る",.8,2]],
     sand:[["air","spent","砂塵で次の被害半減",1,1]],
-    wood:[["fire","ash","延焼・崩し1",1.7,1],["rot","sand","腐朽・次の被害半減",.6,1]],
-    metal:[["corrode","spent","錆で装甲を2削り脆化",.6,1],["electric","spent","雷撃・崩し3",1,3]],
+    wood:[["fire","ash","延焼で敵の体勢を1削る",1.7,1],["rot","sand","腐朽・次の被害半減",.6,1]],
+    metal:[["corrode","spent","錆で装甲の耐久を2削り、敵をもろくする",.6,1],["electric","spent","雷撃で敵の体勢を3削る",1,3]],
     steam:[["cool","spent","凝結・冷却",.6,1]]
   };
   const targetPart=()=>enemy?.parts?.[enemy.aim];
@@ -525,7 +530,7 @@
     if(part.hp)return "　"+part.name+" 残り"+part.hp;
     if(part===targetPart())enemy.aim=null;
     S.play("breakGuard");
-    return "　"+part.name+"破壊！"+(part===enemy.parts[0]?"敵の攻撃−30%":"武器威力＋35%");
+    return "　"+part.name+"破壊！"+(part===enemy.parts[0]?"敵から受けるダメージが30％減った。":"武器威力＋35%");
   }
   function fieldDamage(id,scale){
     // Ground discharge reaches the whole body, regardless of the selected part.
@@ -536,7 +541,7 @@
   function tactics(){
     const p=targetPart();
     const choices=enemy.parts.map((part,i)=>command(part.name+" ／ "+BioMaster.axes.material.values[part.type],
-      part.hp?"耐久 "+part.hp+"　破壊で"+(i?"武器威力＋35%":"敵の攻撃−30%"):"破壊済み",()=>{
+      part.hp?"部位の耐久は残り"+part.hp+"。壊すと"+(i?"武器攻撃の威力が35％上がる。":"敵から受けるダメージが30％減る。"):"破壊済み",()=>{
         enemy.aim=i;closeModal();note=part.name+"を狙う。武器か物性術で攻撃。";render();
       },"accent",!part.hp));
     if(p)choices.push(command("本体を狙う","照準解除",()=>{enemy.aim=null;closeModal();render();}));
@@ -547,7 +552,7 @@
     }
     choices.push(command("閉じる","",closeModal));
     openModal("TACTICS","部位と地形","照準　"+(p?.name||"本体")+" ／ "+enemy.terrainSource+"・"+fieldNames[enemy.field]+
-      "\n部位を選ぶと破壊まで狙う。武器で耐久−1、専用技・物性術で−2。地形への術は即発動。",choices);
+      "\n部位を選ぶと破壊まで狙う。武器で耐久−1、専用技・物性術で−2。地形のボタンを押すとすぐに術を使い、手番が終わります。",choices);
   }
   async function fieldAction(row){
     const [id,next,effect,scale,stagger]=row;
@@ -573,12 +578,12 @@
     const skills={
       knife:["喉笛縫い",.84,.68,1,"崩れた敵には威力倍増"],
       hatchet:["根断ち",1,1.1,2,"攻撃部位に追加損傷1"],
-      hammer:["落鐘",1.15,1.2,enemy.brittle?5:3,"脆化時は崩し5"],
+      hammer:["落鐘",1.15,1.2,enemy.brittle?5:3,"敵がもろくなっていると、体勢を5削る。"],
       lance:["迎え突き",.88,1.15,2,"次の被害半減"],
       staff:["星汲み",.65,1,1,"魔力を3回復"],
       pick:["石割り",1,1.18,2,"装甲に追加損傷2"],
       trident:["潮雷",enemy.field==="water"||enemy.field==="metal"?1.85:1,1.15,2,"水・鉄床で威力上昇"],
-      frostaxe:["氷葬",1.16,1.12,enemy.chilled?5:2,"冷却時は崩し5"],
+      frostaxe:["氷葬",1.16,1.12,enemy.chilled?5:2,"冷えている敵の体勢を5削る。"],
       sickle:["命刈り",1,1.2,2,"生命を8回復"]
     };
     if(!skills[w])return null;
@@ -732,7 +737,7 @@
     $("hint").textContent=fighting?(hasLR()?"数字キー 1〜6 でも操作できます":"数字キー 1〜5 でも操作できます"):phase==="camp"?"右手の的で試射 ／ 魔導書は焚き火の南西":"矢印キーで移動・旋回　／　E で調べる";
     if(fighting) {
       choices=[
-        command(({hammer:"叩く",pick:"穿つ",staff:"殴る",lance:"突く",trident:"突く",knife:"刺す"})[run.weapon]||"斬る",`威力 ${damageFor("sword")}${initiative?" ／ 負荷 "+actionLoad("sword"):""}`,()=>act("sword"),"accent",busy),
+        command(({hammer:"叩く",pick:"穿つ",staff:"殴る",lance:"突く",trident:"突く",knife:"刺す"})[run.weapon]||"斬る",`ダメージ ${damageFor("sword")}${initiative?" ／ "+waitLabel(actionLoad("sword")):""}`,()=>act("sword"),"accent",busy),
         command("魔法",enemy.limit?"部位・地形 ／ "+fieldNames[enemy.field]:"属性・回復・強化・補助",spellMenu,"magic-menu",busy),
         command("防御",inVoid()?"被害を抑える":"被害を抑え、魔力＋2",()=>act("guard"),"",busy),
         inVoid()?command("グリッチ片",`残り ${run.shards} ／ 生命・魔力回復`,()=>act("shard"),"",busy||!run.shards||!needsRecovery())
@@ -749,7 +754,7 @@
 
         if(hasLR()) choices[5]=command("欠刻",`割込＋1 ／ 生命−${overdraw()}`,()=>act("cut"),"cut",busy||run.hp<=overdraw());
         $("hint").textContent="消去処理6回を生き延び、欠刻で3回割り込む";
-      }else if(enemy.art==="keeper") $("hint").textContent=`討伐条件　自分の生命 ${Math.floor(hpMax()/2)} 以下`;
+      }else if(enemy.art==="keeper") $("hint").textContent=`自分の生命が${Math.floor(hpMax()/2)}以下のときに、とどめを刺そう。`;
       else if(enemy.glitch)$("hint").textContent="剣は通らない。魔法 → 禁術 → エクストラクト";
       else if(dragonLocked()) $("hint").textContent="欠刻の剣が崩壊を抑えている。今のうちに竜を倒す。";
       else if(corruptionCost("sword")) $("hint").textContent+=` ／ 通常行動の汚染＋${corruptionCost("sword")}%`;
@@ -833,9 +838,9 @@
     const actionRun=run;watchedEnvironment=null;
     const origin=D.key(), ds=digitalHere(), p=dp();
     if(Digital.stopped(ds,p)){setNote("時間停止中。試験補給後に再試験してください。");return;}
-    if(Digital.delayed(ds,p)){busy=true;setNote("移動処理待ち…");await wait(1000);if(run!==actionRun||!run.hp||phase!=="explore")return;busy=false;}
+    if(Digital.delayed(ds,p)){busy=true;setNote("体が思うように動かない。少し待とう。");await wait(1000);if(run!==actionRun||!run.hp||phase!=="explore")return;busy=false;}
     const altered=Digital.movement(ds,p,direction);direction=altered.direction;
-    if(altered.turn){D.turn(altered.turn);setNote("移動方向異常");return;}
+    if(altered.turn){D.turn(altered.turn);setNote("進もうとしたら、違う方向を向いてしまった。");return;}
     const fromEntrance=D.current()==="S";
     let tile=D.step(direction);
     if(altered.distance===2&&tile==="."){D.relocate(D.key());tile=D.step(direction)||tile;}
@@ -1011,7 +1016,7 @@
       const equipped=gear[run[item.type]];
       const effect=item.type==="weapon"?"攻撃":"防御";
       openModal(item.lr?"LR ／ 異質な装備":"TREASURE",item.name,
-        `${effect} ＋${equipped.power} → ＋${item.power}\n現在の装備　${equipped.name}`+(item.perk?"\n負荷 "+item.actionLoad+" ／ "+item.perk:"")+
+        `${effect} ＋${equipped.power} → ＋${item.power}\n現在の装備　${equipped.name}`+(item.perk?"\n"+waitLabel(item.actionLoad)+" ／ "+item.perk:"")+
         (item.lr?"\n\n欠刻は敵の次の一手を消す。装備中は汚染が進み、100％で意識を失う。野営地で浄化できる。":""),[
         command("装備する","",()=>{
           run[item.type]=id;
@@ -1044,12 +1049,12 @@
   }
   function equipment() {
     if(busy||Digital.stopped(digitalHere(),dp())) return;
-    if(Digital.disconnected(digitalHere(),dp())||dp().loss>=3){setNote("装備・所持品参照不能");return;}
+    if(Digital.disconnected(digitalHere(),dp())||dp().loss>=3){setNote("今は装備や持ち物を確認できません。");return;}
     const options=[...run.loot].filter(id=>run[gear[id].type]!==id).map(id=>{
       const item=gear[id];
       const stat=item.type==="weapon"?"攻撃":"防御";
       const signed=n=>n>=0?"＋"+n:String(n);
-      return command(item.name,`${stat} ${signed(gear[run[item.type]].power)} → ${signed(item.power)}${item.type==="weapon"?" ／ 負荷 "+(item.actionLoad??CTB.WORK)+(item.perk?" ／ "+item.perk:""):""}`,()=>{
+      return command(item.name,`${stat} ${signed(gear[run[item.type]].power)} → ${signed(item.power)}${item.type==="weapon"?" ／ "+waitLabel(item.actionLoad??CTB.WORK)+(item.perk?" ／ "+item.perk:""):""}`,()=>{
         run[item.type]=id;
         renderStats();
         equipment();
@@ -1068,9 +1073,9 @@
     }
     if(inVoid()&&run.shards&&needsRecovery()){
       options.push(command("グリッチ片を使う","生命＋24 ／ 魔力＋8 ／ 汚染＋10%",()=>{
-        takeShard();
+        const result=takeShard();
         closeModal();
-        setNote("グリッチ片が欠損を埋めた。");
+        setNote(result);
         renderStats();
       }));
     }
@@ -1087,7 +1092,7 @@
     options.push(command("魔法の手引き","術の効果と使いどころ",spellLibrary));
     options.push(command("閉じる","",closeModal));
     openModal("EQUIPMENT","荷物",
-      `探索者　Lv.${run.level}\n武器　${gear[run.weapon].name}（負荷 ${actionLoad("sword")}）${gear[run.weapon].perk||""}\n防具　${gear[run.armor].name}\n傷薬　${run.tonics}個`+(inVoid()?`（使用不可）\nグリッチ片　${run.shards}個\nここから石門へは帰還できない。`:""),options);
+      `探索者　Lv.${run.level}\n武器　${gear[run.weapon].name}（${waitLabel(actionLoad("sword"))}）${gear[run.weapon].perk||""}\n防具　${gear[run.armor].name}\n傷薬　${run.tonics}個`+(inVoid()?`（使用不可）\nグリッチ片　${run.shards}個\nここから石門へは帰還できない。`:""),options);
     const tray=document.createElement("div");tray.id="loadout";
     for(const [id,text] of [[run.weapon,"武器"],[run.armor,"防具"],["tonic","傷薬 "+run.tonics],["shard","欠片 "+run.shards],["bug","異常 "+run.bugs]]){
       const fig=document.createElement("figure"),caption=document.createElement("figcaption");
@@ -1144,7 +1149,7 @@
     const site=record().sites[key]??={};
     D.refresh();
     const kit=supplies(),buttons=[];
-    const trapInfo={snare:"敵の初手を封じる",acid:"装甲に2損傷・脆化",frost:"冷却・崩し2"};
+    const trapInfo={snare:"敵の初手を封じる",acid:"装甲の耐久を2削り、敵をもろくする。",frost:"冷却で敵の体勢を2削る"};
     for(const [trap,name] of Object.entries(trapNames)){
       buttons.push(command(name+" ×"+kit[trap],trapInfo[trap],()=>{
         kit[trap]--;site.trap=trap;prepareAmbush();
@@ -1170,8 +1175,8 @@
     delete site.trap;
     if(trap==="snare")enemy.skip=true;
     if(trap==="frost"){enemy.chilled=true;pressure(2);}
-    if(trap==="acid"){enemy.brittle=true;return "　錆の小瓶・脆化"+breakPart(enemy.parts[1],2);}
-    return "　"+trapNames[trap]+(trap==="snare"?"で初手を封じた。":"で冷却・崩し2。");
+    if(trap==="acid"){enemy.brittle=true;return "　錆の小瓶で敵がもろくなった。"+breakPart(enemy.parts[1],2);}
+    return "　"+trapNames[trap]+(trap==="snare"?"で初手を封じた。":"で敵を冷やし、体勢を2削った。");
   }
   function restAtCampfire(message) {
     run.environmentBody={};run.conditionCarry=0;
@@ -1203,17 +1208,17 @@
     {id:"scatter",name:"裂帛の風",group:"風",icon:"彡",mp:4,color:"ice",battleOnly:true,effect:"気体を拡散させる。"},
     {id:"unweave",name:"解紋の糸",group:"情報",icon:"◇",mp:5,color:"frozen",battleOnly:true,effect:"情報体の術式をほどく。"},
     {id:"fire",name:"ファイアアロー",group:"火",icon:"▲",mp:4,color:"fire",effect:"敵単体に炎の一撃。燃える敵は、とどめで戦利品ごと灰になる。"},
-    {id:"ice",name:"アイスニードル",group:"氷",icon:"❄",mp:4,color:"ice",effect:"敵単体を攻撃。冷却を2周期付与。速度25％低下、攻撃威力30％低下。"},
+    {id:"ice",name:"アイスニードル",group:"氷",icon:"❄",mp:4,color:"ice",effect:"敵1体を冷やし、一時的に動きを25％遅くする。敵の攻撃によるダメージも30％減る。"},
     {id:"thunder",name:"サンダーボルト",group:"雷",icon:"ϟ",mp:6,color:"thunder",effect:"電気抵抗に左右される。石殻の巨人に有効。"},
     {id:"heal",name:"ヒール",group:"回復",icon:"✚",mp:5,color:"heal",effect:"生命を30回復。戦闘中は１ターンを使う。"},
-    {id:"might",name:"パワーアップ",group:"強化",icon:"✦",mp:4,color:"might",effect:"30 CTB刻、剣と通常の攻撃魔法の威力＋6。"},
+    {id:"might",name:"パワーアップ",group:"強化",icon:"✦",mp:4,color:"might",effect:"しばらくの間、武器と通常の攻撃魔法の威力が6上がる。"},
     {id:"weaken",name:"パワーダウン",group:"弱体",icon:"◒",mp:4,color:"weaken",effect:"30 CTB刻、敵の攻撃威力を25％軽減。"},
     {id:"barrier",name:"バリア",group:"補助",icon:"◇",mp:5,color:"barrier",effect:"30 CTB刻、受けるダメージを半減。防御と併用できる。"},
-    {id:"poison",battleOnly:true,name:"ポイズン",group:"弱体",mp:3,color:"might",effect:"物性に応じて毒を付与。CTB10刻ごとに生命−3。操作・行動回数とは無関係。"},
+    {id:"poison",battleOnly:true,name:"ポイズン",group:"弱体",mp:3,color:"might",effect:"毒が効く敵は、戦闘が進むにつれて生命が3ずつ減る。効き目の長さは敵の材質によって変わる。"},
     {id:"antidote",battleOnly:true,name:"キュアポイズン",group:"回復",mp:3,color:"heal",effect:"自身の毒を解除する。"},
     {id:"resistPoison",battleOnly:true,name:"ポイズンガード",group:"回復",mp:3,color:"barrier",effect:"8周期（最大80刻）、毒による継続ダメージを無効化する。"},
     {id:"haste",battleOnly:true,ctbOnly:true,name:"ヘイスト",group:"強化",mp:4,color:"might",effect:"自身の速度×1.5。3周期（最大30刻）。行動負荷は変化しない。"},
-    {id:"slow",battleOnly:true,ctbOnly:true,name:"スロウ",group:"弱体",mp:4,color:"weaken",effect:"敵の速度×0.5。3周期（最大30刻）。蓄積済みの行動準備は保持。"},
+    {id:"slow",battleOnly:true,ctbOnly:true,name:"スロウ",group:"弱体",mp:4,color:"weaken",effect:"しばらく敵の動きを半分の速さにする。次の行動までの待ち時間は最初からやり直しにならない。"},
     {id:"return",name:"リターン",group:"補助",icon:"⌂",get mp(){return returnCost();},color:"return",effect:"探索中に野営地へ戻る。崩壊圏では使用不可。"},
     {id:"echo",name:"三重の葬鐘",group:"凍結魔法",icon:"⟳",mp:9,color:"frozen",depth:20,effect:"魔力が３回反響する。対象が倒れると術が途切れる。汚染＋8％。"},
     {id:"mirror",name:"水鏡の報い",group:"凍結魔法",icon:"⟐",mp:8,color:"frozen",depth:25,effect:"20 CTB刻、敵の反撃を半分に抑え、同じ量を返す。汚染＋10％。"}
@@ -1221,7 +1226,7 @@
   const reactionSpells=["heat","cool","corrode","rot","weather","air","discharge","manaCut","manaFeed","nullify","restore","repair","time"];
   const reactionDescriptions={heat:"耐熱性・液体の蒸発",cool:"耐寒性・液体の凍結と減速",corrode:"耐腐食性に応じた劣化",rot:"耐腐朽性に応じた劣化",weather:"耐風化性に応じた劣化",air:"気体を拡散",discharge:"麻痺解除・電力動力を減少",manaCut:"魔力動力を50%減少",manaFeed:"敵の魔力動力を50%回復",nullify:"情報構造を損傷・情報動力を50%減少",restore:"敵の情報構造・情報動力を回復",repair:"敵の構造回復・劣化解除",time:"対象の継続反応を4周期進行（CTB時刻は進めない）"};
   for(const id of reactionSpells){const op=BioLab.operations[id];magicBook.push({id,name:op.name,mp:op.mp,battleOnly:true,bioOnly:true,group:"物性・動力",color:id==="cool"?"ice":id==="heat"?"fire":id==="discharge"?"thunder":"frozen",effect:reactionDescriptions[id]});}
-  const reactions={heat:"冷却後は熱衝撃で倍撃",cool:"次の加熱・三叉槍・大斧を強化",corrode:"脆化・次の武器攻撃＋35%",rot:"腐朽・体勢を2削る",weather:"脆化・次の武器攻撃＋35%"};
+  const reactions={heat:"冷えている敵に使うと、加熱のダメージが2倍になる。",cool:"次の加熱・三叉槍・大斧を強化",corrode:"敵をもろくし、次の武器攻撃の威力を35％上げる。",rot:"腐朽・体勢を2削る",weather:"敵をもろくし、次の武器攻撃の威力を35％上げる。"};
   function mastery(id){
     return !developer&&run.learnedSpells.has(({ice:"cool",thunder:"discharge",scatter:"air",unweave:"normalize"})[id]||id);
   }
@@ -1287,7 +1292,7 @@
     normalSpellMenu();
   }
   function normalSpellMenu(){
-    if(Digital.disconnected(digitalHere(),dp())||dp().loss>=2){setNote("魔法情報を参照できない");return;}
+    if(Digital.disconnected(digitalHere(),dp())||dp().loss>=2){setNote("今は魔法の一覧を開けません。");return;}
     categorizedSpells(null,enemy?.limit?[command("部位と地形",fieldNames[enemy.field],tactics,"accent")]:[]);
   }
   function categorizedSpells(key,extra=[]){
@@ -1315,7 +1320,7 @@
       const body=Environment.body.includes(id)&&id!=="detect";
       const canBody=!target&&body&&phase==="explore"&&run.floor<2;
       const problem=spec?spellProblem(spec):!def?"発動未実装":!treeAllows(id)?"未習得":run.mp<cost?"魔力が足りない":!target&&!canBody?"作用対象を選んでください":"";
-      entries.push({id,tab,group,name,alias,cost,problem,desc:spec?((battle&&attacking(id)&&("有効 ／ 威力 "+attackPower(id)+(id==="echo"?" ×3":"")+(mastery(id)?"・研究済":"")+" ／ "+spec.effect)||battle&&physicalSpell(id)&&("威力 "+reactionDamage(id)+" ／ "+reactions[id])||enemy?.bioTrial&&({fire:"可燃性に応じて燃焼、継続損傷",ice:"耐寒性・凍結に応じた損傷と減速",thunder:"耐電性に応じた損傷・麻痺、電力源には給電",poison:"耐毒性に応じた損傷・継続毒"})[spec.id]||spec.effect)+(battle&&initiative?" ／ 負荷 "+actionLoad(id):"")):spellDescriptions[id]||"",favoriteKey:id==="heal"?"heal":spec?"normal:"+spec.id:"env:"+id,action:()=>{
+      entries.push({id,tab,group,name,alias,cost,problem,desc:spec?((battle&&attacking(id)&&("有効 ／ 威力 "+attackPower(id)+(id==="echo"?" ×3":"")+(mastery(id)?"・研究済":"")+" ／ "+spec.effect)||battle&&physicalSpell(id)&&("威力 "+reactionDamage(id)+" ／ "+reactions[id])||enemy?.bioTrial&&({fire:"可燃性に応じて燃焼、継続損傷",ice:"耐寒性・凍結に応じた損傷と減速",thunder:"耐電性に応じた損傷・麻痺、電力源には給電",poison:"耐毒性に応じた損傷・継続毒"})[spec.id]||spec.effect)+(battle&&initiative?" ／ "+waitLabel(actionLoad(id)):"")):spellDescriptions[id]||"",favoriteKey:id==="heal"?"heal":spec?"normal:"+spec.id:"env:"+id,action:()=>{
         if(problem||run.mp<cost)return;
         if(spec){closeModal();if(battle)act(spec.id==="fire"?"magic":spec.id);else if(spec.id==="return")confirmReturn();else{run.mp-=spec.mp;run.hp=Math.min(hpMax(),run.hp+30);castVisual("heal");setNote("ヒールの光が傷を塞いだ。");render();}return;}
         const p=run.environmentBody; if(Digital.stopped(digitalHere(),p))return;
@@ -1328,7 +1333,7 @@
         environmentEvent(D.key(),false,msg);
       }});
     }
-    openModal(battle?"BATTLE MAGIC":"EXPLORATION MAGIC",battle?"戦闘魔法":"探索魔法",`魔力 ${run.mp} / ${mpMax()}`+(battle&&enemy.limit?" ／ "+"材質："+(BioMaster.axes.material.values[targetPart()?.type||enemy.visualConfig?.material]||"不明")+(enemy.brittle?"・脆化":"")+(enemy.chilled?"・冷却":""):"")+(target?` ／ ${target.id} ${Environment.names[target.id]}\n${Environment.describe(target)}`:""),[...extra,command("閉じる","",closeModal)]);
+    openModal(battle?"BATTLE MAGIC":"EXPLORATION MAGIC",battle?"戦闘魔法":"探索魔法",`魔力 ${run.mp} / ${mpMax()}`+(battle&&enemy.limit?" ／ "+"材質："+(BioMaster.axes.material.values[targetPart()?.type||enemy.visualConfig?.material]||"不明")+(enemy.brittle?"・もろい":"")+(enemy.chilled?"・冷却":""):"")+(target?` ／ ${target.id} ${Environment.names[target.id]}\n${Environment.describe(target)}`:""),[...extra,command("閉じる","",closeModal)]);
     if(target)menuEnvironment={floor:run.floor,key,subject:target};
     const host=$("dialogFields"), panel=document.createElement("div");panel.className="magic-picker";host.append(panel);
     const search=document.createElement("input");search.type="search";search.placeholder="魔法名・効果を検索";search.setAttribute("aria-label",search.placeholder);panel.append(search);
@@ -1399,11 +1404,13 @@ ${spell.effect}`,[
     return run.hp<hpMax()||run.mp<mpMax();
   }
   function takeShard() {
+    const {hp,mp,corruption}=run;
     run.shards--;
     run.hp=Math.min(hpMax(),run.hp+24);
     run.mp=Math.min(mpMax(),run.mp+8);
     run.corruption=Math.min(corruptionMax(),run.corruption+10);
     S.play("glitch");
+    return `グリッチ片を使った。生命が${run.hp-hp}、魔力が${run.mp-mp}回復し、汚染が${run.corruption-corruption}増えた。`;
   }
   function takeTonic() {
     run.tonics--;
@@ -1523,8 +1530,7 @@ ${spell.effect}`,[
       }
     }
     if(kind==="shard"){
-      takeShard();
-      response="欠損を補った。";
+      response=takeShard();
     }
     if(kind==="guard") response="消去に備え、身を伏せた。";
     if(kind==="cut"){
@@ -1568,14 +1574,14 @@ ${spell.effect}`,[
     const options=["swift","split",...(signature()?["special"]:[])].map(key=>{
       const t=key==="special"?signature():arts[key];
       const dmg=Math.ceil(damageFor("sword")*t.ratio);
-      return command(t.name,t.detail+" ／ 威力 "+dmg+" ／ 崩し "+t.pressure+" ／ 負荷 "+Math.round(actionLoad("sword")*t.load),()=>{closeModal();act("sword",key);},"accent",!dmg);
+      return command(t.name,t.detail+" ／ 威力 "+dmg+" ／ 敵の体勢を"+t.pressure+"削る ／ "+waitLabel(Math.round(actionLoad("sword")*t.load)),()=>{closeModal();act("sword",key);},"accent",!dmg);
     });
     options.push(command("部位と地形",(targetPart()?.name||"本体")+" ／ "+fieldNames[enemy.field],tactics,"accent"));
-    options.push(command("持ち替え","負荷 500",()=>{
+    options.push(command("持ち替え","武器を替える。次の行動までの待ち時間は標準の半分。",()=>{
       const list=[...run.loot].filter(id=>gear[id].type==="weapon"&&!gear[id].lr&&id!==run.weapon);
       openModal("ARSENAL","持ち替え","現在　"+gear[run.weapon].name,list.map(id=>{
         const w=gear[id];
-        return command(w.name,"攻撃"+(w.power>=0?"＋":"")+w.power+" ／ 負荷 "+(w.actionLoad||1000)+"　"+(w.perk||""),async()=>{
+        return command(w.name,"攻撃"+(w.power>=0?"＋":"")+w.power+" ／ "+waitLabel(w.actionLoad||1000)+"　"+(w.perk||""),async()=>{
           if(busy)return;
           closeModal();busy=true;run.weapon=id;CTB.setRecovery(initiative,"player",500);
           note=w.name+"に持ち替えた。";render();await advanceInitiative();
@@ -1583,7 +1589,7 @@ ${spell.effect}`,[
       }).concat(command("戻る","",fencing)));
       decorateWeapons();
     }));
-    openModal("SWORD ARTS",gear[run.weapon].perk?"武器技":"剣技",enemy.glitch?"異常体には刃が通らない。禁術で異常を抜き取ろう。":"体勢を削り切ると敵の次の一手を封じ、次の斬撃は威力1.6倍。通常の斬撃は体勢を1、防御で受けた強打は2削る。",options.concat(command("戻る","",closeModal)));
+    openModal("SWORD ARTS",gear[run.weapon].perk?"武器技":"剣技",enemy.glitch?"異常体には刃が通らない。禁術で異常を抜き取ろう。":"体勢を削り切ると敵の次の一手を封じ、次の武器攻撃は威力1.6倍。通常の斬撃は体勢を1、防御で受けた強打は2削る。",options.concat(command("戻る","",closeModal)));
   }
   async function act(kind,technique="sword") {
     if(busy||phase!=="battle") return;
@@ -1649,8 +1655,7 @@ ${spell.effect}`,[
       if(!inVoid()) run.mp=Math.min(mpMax(),run.mp+2);
       note=inVoid()?"身構えた。":`身構えた。魔力＋${run.mp-before}。`;
     }else if(kind==="shard"){
-      takeShard();
-      note="グリッチ片が欠損を埋めた。";
+      note=takeShard();
     }else if(kind==="tonic"){
       takeTonic();
       note="傷薬で傷を塞いだ。";
@@ -1833,6 +1838,7 @@ ${spell.effect}`,[
       a.shield-=absorbed;a.cover=false;damage-=absorbed;
       trialEffect=" ／ イオが"+absorbed+"肩代わり";
     }
+    const lost=Math.min(run.hp,damage);
     run.hp=Math.max(0,run.hp-damage);
     if(enemy.ctbTrial&&enemy.trialParalysis&&!enemy.trialParalysisUsed){
       enemy.trialParalysisUsed=true;
@@ -1840,7 +1846,11 @@ ${spell.effect}`,[
     }
     S.play(guard?"parry":"impact");flash($("effect"),guard?"parry":"damage");
     const broken=guard&&heavy&&enemy.limit&&pressure(2);
-    note=actionNote+(broken?"　受け崩し！":"　")+(guard?"攻撃を受け流した。":magical?"魔法を受けた（敵MP−4）。":heavy?"強打を受けた。":"一撃を受けた。")+`生命 −${damage}`+trialEffect;
+    const attack=magical?"魔法":heavy?"強打":"攻撃";
+    const result=guard
+      ?enemy.name+"の"+attack+(broken?"を防いで敵の体勢を崩した。":"を防いだ。")+`あなたは${lost}ダメージを受けた。`
+      :`${enemy.name}の${attack}で、あなたの生命が${lost}減った。`;
+    note=actionNote+"　"+result+(magical?`（敵MP−${trialAction.cost}）`:"")+trialEffect;
     render();await wait(205);
   }
   function endTurn() {
@@ -2035,7 +2045,7 @@ ${spell.effect}`,[
     const tonics=number("傷薬",run.tonics,0,99);
     const shards=number("グリッチ片",run.shards,0,99);
     const entries=Object.entries(gear);
-    const weapon=select("武器",entries.filter(([,item])=>item.type==="weapon").map(([id,item])=>[id,item.name+" ／ 負荷 "+(item.actionLoad??CTB.WORK)]),run.weapon);
+    const weapon=select("武器",entries.filter(([,item])=>item.type==="weapon").map(([id,item])=>[id,item.name+" ／ "+waitLabel(item.actionLoad??CTB.WORK)]),run.weapon);
     const protection=select("防具",entries.filter(([,item])=>item.type==="armor").map(([id,item])=>[id,item.name]),run.armor);
     function read(input,fallback) {
       if(input.value==="") return fallback;
@@ -2297,7 +2307,7 @@ ${Environment.describe(target)}`;
     const previous=document.querySelector(".research-viewport");
     if(previous&&researchView.filter===filter){researchView.x=previous.scrollLeft;researchView.y=previous.scrollTop;}else if(researchView.filter!==filter){researchView={filter,x:0,y:0,zoom:0.8};}
     const T=SkillTree,L=run.learnedSpells;
-    openModal("ARCANE RESEARCH","魔法スキルツリー",developer?`習得 ${L.size} / ${T.nodes.length}`:`研究点 ${researchLeft()} ／ 新階＋1・ボス＋4。対応する攻撃・物性術は威力＋25%、探索術は消費MP−1（最低1）。`,[command("閉じる","",closeModal)]);
+    openModal("ARCANE RESEARCH","魔法スキルツリー",developer?`習得 ${L.size} / ${T.nodes.length}`:`研究点 ${researchLeft()} ／ 新しい階に初めて着くと研究点が1点、ボスを倒すと4点もらえます。対応する攻撃・物性術は威力＋25%、探索術は消費MP−1（最低1）。`,[command("閉じる","",closeModal)]);
     const host=$("dialogFields"), panel=document.createElement("div");panel.className="research-tree";host.append(panel);
     const el=(tag,cls,txt,parent=panel)=>{const a=document.createElement(tag);a.className=cls;a.textContent=txt;parent.append(a);return a;};
     const btn=(parent,label,fn,disabled=false)=>{const b=el("button","",label,parent);b.type="button";b.disabled=disabled;b.addEventListener("click",fn);return b;};
@@ -2305,7 +2315,7 @@ ${Environment.describe(target)}`;
     const tools=el("div","research-tools","");if(developer)btn(tools,run.treeRestricted?"環境魔法：習得制限あり":"環境魔法：自由試験",()=>{run.treeRestricted=!run.treeRestricted;skillTreeMenu(filter,selected);});
     if(developer){btn(tools,"全習得（試験）",()=>{T.learnAll(L);skillTreeMenu(filter,selected);});btn(tools,"習得リセット",()=>{L.clear();skillTreeMenu(filter);});}
     el("p","research-note",developer?"実験室では研究無料。":"4術研究するごとに最大MP＋1。冷却を研究するとアイスニードルも、放電を研究するとサンダーボルトも強くなる。");
-    if(selected&&T.byId[selected]){const n=T.byId[selected],missing=T.missing(selected,L),detail=el("div","research-detail","");el("strong","",spellName(selected),detail);el("p","",`Tier ${n.tier} ／ 前提：${n.requires.map(spellName).join(" ＋ ")||"なし"}`,detail);el("p","",L.has(selected)?"習得済み":missing.length?"未習得の前提："+missing.map(spellName).join("、"):"研究可能",detail);if(n.category==="forbidden")el("p","",selected==="replace"?"異常体から異常を抜き取り、異常片を得る。":"異常片を消費して一般敵を変異させる。",detail);btn(detail,developer?"習得する":"研究する（1点）",()=>{if(developer||researchLeft()){T.learn(selected,L);renderStats();}skillTreeMenu(filter,selected);},L.has(selected)||missing.length>0||(!developer&&!researchLeft()));}
+    if(selected&&T.byId[selected]){const n=T.byId[selected],missing=T.missing(selected,L),detail=el("div","research-detail","");el("strong","",spellName(selected),detail);el("p","",`第${n.tier}段階。`+(n.requires.length?"先に「"+n.requires.map(spellName).join("」「")+"」を研究してください。":"先に研究する必要のある魔法はありません。"),detail);el("p","",L.has(selected)?"習得済み":missing.length?"未習得の前提："+missing.map(spellName).join("、"):"研究可能",detail);if(n.category==="forbidden")el("p","",selected==="replace"?"異常体から異常を抜き取り、異常片を得る。":"異常片を消費して一般敵を変異させる。",detail);btn(detail,developer?"習得する":"研究する（1点）",()=>{if(developer||researchLeft()){T.learn(selected,L);renderStats();}skillTreeMenu(filter,selected);},L.has(selected)||missing.length>0||(!developer&&!researchLeft()));}
     const layout=T.layouts[filter]||T.layouts.all;
     const legend=el("div","research-legend","");for(const [state,label] of [["learned","習得済"],["ready","研究可能"],["locked","未解放"]])el("span",state,label,legend);
     const zoomBar=el("div","research-tools research-zoom","");

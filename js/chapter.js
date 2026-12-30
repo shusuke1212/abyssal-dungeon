@@ -196,7 +196,7 @@ window.Chapter = {
   gear: {
     knife:{name:"灯守の短剣",type:"weapon",power:-4,actionLoad:720,perk:"崩れた敵にさらに威力＋50%"},
     hatchet:{name:"樵の手斧",type:"weapon",power:2,actionLoad:1120,perk:"軟質に威力＋25%・木と蔓を伐採"},
-    hammer:{name:"鐘楼の戦槌",type:"weapon",power:4,actionLoad:1460,perk:"脆化に威力＋50%・氷壁を粉砕"},
+    hammer:{name:"鐘楼の戦槌",type:"weapon",power:4,actionLoad:1460,perk:"もろくなった敵に威力＋50%・氷壁を粉砕"},
     lance:{name:"祈祷兵の槍",type:"weapon",power:2,actionLoad:980,perk:"通常突きで体勢を2削る"},
     staff:{name:"燐石の杖",type:"weapon",power:3,actionLoad:1130,perk:"物性術の威力＋50%"},
     pick:{name:"墓掘りの鶴嘴",type:"weapon",power:9,actionLoad:1240,perk:"硬質に威力＋40%・岩を破砕"},

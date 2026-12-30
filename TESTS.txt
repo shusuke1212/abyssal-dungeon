@@ -12,6 +12,7 @@ tests/campaign.cjs
 PASS corrosion and hammer
 PASS immunity costs no MP or turn, counter-spells, forecast, research and return cost
 PASS six alternate routes to stairs
+PASS wait labels, capped recovery, guard break and remaining HP limit
 PASS all terrain transitions, thermal shock, nine signature strikes and boss armor
 PASS six armories, zero MP tool routes, loot and reload
 PASS save and resume before trap, consume once, refreeze and retreat
