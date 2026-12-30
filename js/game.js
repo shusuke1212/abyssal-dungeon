@@ -7,7 +7,7 @@
     ice:"霜姫の氷針",thunder:"天槌の雷撃",might:"獅子の血誓",weaken:"弔いの鎖",haste:"燕の拍子",slow:"鉛の時雨",return:"帰郷の灯",echo:"三重の葬鐘",mirror:"水鏡の報い",replace:"抜魂エクストラクト",inject:"植魂インプラント"
   };
   const arts={
-    swift:{name:"燕返し",ratio:.62,load:.60,pressure:1,detail:"素早く斬り、次の手番を早める"},
+    swift:{name:"燕返し",ratio:.55,load:.60,pressure:1,detail:"素早く斬り、次の手番を早める"},
     split:{name:"鐘砕き",ratio:1.28,load:1.55,pressure:3,detail:"重い一撃で体勢を削る"},
     sword:{name:"斬撃",ratio:1,load:1,pressure:1}
   };
@@ -22,7 +22,7 @@
   const physical=window.PhysicalMaster;
   physical.attach(window.Chapter);
   BioLab.installGallery(window.Chapter);
-  const returnCost=4, spellCost=4, cutCost=18;
+  const returnCost=()=>4+Math.min(6,2*(record().returns||0)), spellCost=4, cutCost=18;
   const chapterNames=["石門の迷宮","巡礼者の回廊","継ぎ目の迷宮","実行領域","崩壊圏","残響の深層"];
   const bosses={4:"7,2",9:"7,2",14:"7,2",19:"7,2",24:"7,2",29:"7,2"};
   const targetDurability=100;
@@ -37,7 +37,7 @@
   let encounterIntro=false, lastEncounterTap=0, initiative=null, activeActor=null, battleFinished=false;
   const encounterPause=520, inputQuietPeriod=280;
   const hpMax=()=>70+(run.level-1)*8;
-  const mpMax=()=>16+(run.level-1)*2;
+  const mpMax=()=>16+(run.level-1)*2+(developer?0:Math.floor(run.learnedSpells.size/4));
   const xpGoal=()=>20+run.level*8;
   const power=()=>Math.max(1,Math.floor((run.attackOverride??(12+(run.level-1)*2+gear[run.weapon].power))*(run.environmentBody?.changed?.5:1)-(run.environmentBody?.loss?4:0)));
   const actionLoad=kind=>kind==="sword"?gear[run.weapon].actionLoad??CTB.WORK:CTB.WORK;
@@ -92,6 +92,25 @@
   const starters=["knife","hatchet","hammer"];
   const world=originals.map((original,i)=>{
     const f=campaign[i]||original;
+    if(i%5===3){
+      // The old exit becomes a fork. Both routes meet at the new staircase.
+      const c=Math.floor(i/5),end=12+c%3,depth=3+Math.floor(c/2);
+      const map=f.map.map((row,y)=>{
+        const lane=row.replace("X",".").split("");
+        for(let x=8;x<=end+1;x++){
+          const corner=y===1||y===depth;
+          const side=y>1&&y<depth&&(x===9||x===end);
+          lane[x]=(corner&&x>=9&&x<=end)||side?".":"#";
+        }
+        if(y===1){lane[8]=".";lane[10]="E";lane[end]="X";}
+        if(y===depth)lane[10]="Q";
+        return lane.join("");
+      });
+      const id=["P05","P06","P08","P09","P07","P06"][c];
+      const wall=Object.values(galleries[0].obstacles).find(o=>o.id===id);
+      return {...f,map,enemies:{...f.enemies,"10,1":f.enemies["2,1"]},
+        obstacles:{...f.obstacles,["10,"+depth]:{...wall,id,axis:"y"}}};
+    }
     if(i%5)return f;
     const chapter=i/5;
     const reward=["lance","staff","pick","trident","frostaxe","sickle"][chapter];
@@ -101,6 +120,14 @@
     }
     return {...f,obstacles,map:[...f.map.slice(0,8),"#Q#####Q#","#.C.....#","#########"],treasure:{...f.treasure,"2,9":reward}};
   });
+  const memories=[
+    "古い匙の柄に、小さな傷が三本。ミナは野営のたびに三人分の皿を並べた。",
+    "濡れた紙に道順が残る。最後の曲がり角だけ、左利きのレンが書き足した。",
+    "鏡の中だけ、私の肩に誰かの手がある。ミナと同じ赤い紐を巻いていた。",
+    "焼けた名簿。レンの名を削った跡に、私の筆跡で「必ず戻る」とある。",
+    "石に刻まれたミナの言葉。「帰り道を覚えていて。私が私を忘れても」",
+    "三つの足音が一つずつ止まる。最後まで待ってくれたのは、いつもレンだった。"
+  ];
   const story=[
     "二人を連れ戻す。手帳にはミナの名と、もう一人の筆跡。木壁には火矢を。",
     "ミナの手紙「三人で来たのに、足音が四つある」",
@@ -232,7 +259,7 @@
   function resumeGame(raw){
     const save=decode(raw);
     start(0);
-    run=save.run;
+    run=save.run;run.treeRestricted=false;
     for(const id of starters)run.loot.add(id);
     world.forEach((f,i)=>{
       for(const [key,o] of Object.entries(f.obstacles||{}))run.progress[i].environment[key]??=newObstacle(o.id);
@@ -391,6 +418,8 @@
     $("xp").parentElement?.classList.toggle("tainted",showRisk);
     if(showRisk) bar("xp",Math.min(run.corruption,100),100,`${run.corruption}%`);
     else bar("xp",run.xp,xpGoal(),`Lv. ${run.level}`);
+    $("growth").textContent=showRisk?"Lv."+run.level+"　経験 "+run.xp+" / "+xpGoal():"";
+    $("growth").hidden=!showRisk;
     $("gear").textContent=(hasLR()?"LR｜":"")+gear[run.weapon].name;
     $("gear").classList.toggle("lr",hasLR());
     if(enemy?.bioTrial) $("foeName").textContent=`${enemy.name}　MP ${enemy.mp}/${enemy.maxMp}　動力 ${enemy.bioBody.energy}%`;
@@ -756,6 +785,11 @@
       choices=choices.slice(0,6);
       choices.push(command("入口へ戻る","回廊の進行は保持",()=>descend(false),"full link-order"));
     }
+    $("chapterLog").hidden=developer||phase!=="explore";
+    if(!$("chapterLog").hidden)$("chapterLog").textContent="第"+(chapter()+1)+"章　手帳";
+    if(!developer&&fighting&&enemy.limit&&run.floor<3){
+      $("hint").textContent=["強打の予兆には防御。通常攻撃には斬る。","◆を削ると敵の一手を封じ、次の一撃が強化。","剣技・武器技 → 部位と地形で装甲を狙おう。"][run.floor];
+    }
     if(encounterIntro) $("hint").textContent="コマンドはまもなく選べます";
     $("commands").replaceChildren(...choices.map(createButton));
   }
@@ -886,6 +920,10 @@
       if(run.floor>=10) D.distort();
     }
     if(!developer||fromEntrance||tile==="S") render();
+    if(!developer&&run.floor%5===3&&key==="9,1"){
+      record().seen.add("memory");
+      setNote(memories[Math.floor(run.floor/5)]+"　東は番人、南は障害物。旅の手帳に記録した。");
+    }
     const id=floor().enemies[key];
     if(id&&!record().defeated.has(key)){
       busy=true;
@@ -1016,7 +1054,7 @@
       });
     });
     if(phase==="explore"&&!inVoid()){
-      options.push(command("帰還の魔法",`魔力 ${returnCost} ／ 石門の野営地へ`,confirmReturn,"accent",run.mp<returnCost));
+      options.push(command("帰還の魔法",`魔力 ${returnCost()} ／ 石門の野営地へ`,confirmReturn,"accent",run.mp<returnCost()));
     }
     if(!inVoid()&&run.tonics&&run.hp<hpMax()){
       options.push(command("傷薬を使う","生命＋25",()=>{
@@ -1041,7 +1079,7 @@
         a.href=URL.createObjectURL(new Blob([encode()],{type:"application/json"}));
         a.download="abyss-save.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
       }),
-      command("旅の手帳","異常片 "+run.bugs+" 個",()=>openModal("JOURNAL","消えた二人",story.slice(0,1+Math.floor(run.deepest/5)).join("\n\n"),[command("戻る","",equipment)])),
+      command("旅の手帳","異常片 "+run.bugs+" 個",()=>openModal("JOURNAL","消えた二人",story.slice(0,1+Math.floor(run.deepest/5)).map((t,i)=>"第"+(i+1)+"章　"+t+(run.progress[i*5+3].seen.has("memory")?"\n"+memories[i]:"")).join("\n\n"),[command("戻る","",equipment)])),
       command("タイトルに戻る","未保存の進行は失われます",()=>openModal("TITLE","探索を中断しますか？","手動保存は上書きされません。",[command("戻る","",equipment),command("中断する","",title)]))
     );
     options.push(command("魔法の手引き","術の効果と使いどころ",spellLibrary));
@@ -1064,10 +1102,10 @@
   }
   function confirmReturn() {
     openModal("RETURN","石門へ帰還",
-      `魔力を${returnCost}使って野営地へ戻る。探索済みの地図、拾った装備、倒した敵の記録は残る。`,[
+      `魔力を${returnCost()}使って野営地へ戻る。この階からの次回帰還は魔力＋2（最大10）。探索済みの地図、拾った装備、倒した敵の記録は残る。`,[
         command("魔法を唱える","",()=>{
-          if(run.mp<returnCost) return;
-          run.mp-=returnCost;
+          if(run.mp<returnCost()) return;
+          run.mp-=returnCost();record().returns=(record().returns||0)+1;
           closeModal();
           S.play("magic");
           camp("野営地で休み、生命と魔力を回復した。");
@@ -1160,9 +1198,11 @@
   const magicBook=[
     {id:"replace",name:"エクストラクト",icon:"◇",group:"禁術",mp:0,depth:10,battleOnly:true,effect:"異常を抜き取り、異常片を得る。汚染＋6。"},
     {id:"inject",name:"インプラント",icon:"◆",group:"禁術",mp:0,depth:10,battleOnly:true,effect:"異常片1個で一般敵を変異させる。既に異常なら生命を半減。汚染＋8。"},
+    {id:"scatter",name:"裂帛の風",group:"風",icon:"彡",mp:4,color:"ice",battleOnly:true,effect:"気体を拡散させる。"},
+    {id:"unweave",name:"解紋の糸",group:"情報",icon:"◇",mp:5,color:"frozen",battleOnly:true,effect:"情報体の術式をほどく。"},
     {id:"fire",name:"火矢",group:"火",icon:"▲",mp:4,color:"fire",effect:"敵単体に炎の一撃。燃える敵は、とどめで戦利品ごと灰になる。"},
     {id:"ice",name:"氷針",group:"氷",icon:"❄",mp:4,color:"ice",effect:"敵単体を攻撃。冷却を2周期付与。速度25％低下、攻撃威力30％低下。"},
-    {id:"thunder",name:"雷撃",group:"雷",icon:"ϟ",mp:6,color:"thunder",effect:"敵単体に強い一撃。石殻や金属の敵に威力増加。"},
+    {id:"thunder",name:"雷撃",group:"雷",icon:"ϟ",mp:6,color:"thunder",effect:"電気抵抗に左右される。石殻の巨人に有効。"},
     {id:"heal",name:"治癒",group:"回復",icon:"✚",mp:5,color:"heal",effect:"生命を30回復。戦闘中は１ターンを使う。"},
     {id:"might",name:"武勇",group:"強化",icon:"✦",mp:4,color:"might",effect:"30 CTB刻、剣と通常の攻撃魔法の威力＋6。"},
     {id:"weaken",name:"衰弱",group:"弱体",icon:"◒",mp:4,color:"weaken",effect:"30 CTB刻、敵の攻撃威力を25％軽減。"},
@@ -1172,18 +1212,38 @@
     {id:"resistPoison",battleOnly:true,name:"耐毒",group:"回復",mp:3,color:"barrier",effect:"8周期（最大80刻）、毒による継続ダメージを無効化する。"},
     {id:"haste",battleOnly:true,ctbOnly:true,name:"加速",group:"強化",mp:4,color:"might",effect:"自身の速度×1.5。3周期（最大30刻）。行動負荷は変化しない。"},
     {id:"slow",battleOnly:true,ctbOnly:true,name:"減速",group:"弱体",mp:4,color:"weaken",effect:"敵の速度×0.5。3周期（最大30刻）。蓄積済みの行動準備は保持。"},
-    {id:"return",name:"帰還",group:"補助",icon:"⌂",mp:4,color:"return",effect:"探索中に野営地へ戻る。崩壊圏では使用不可。"},
-    {id:"echo",name:"残響",group:"凍結魔法",icon:"⟳",mp:9,color:"frozen",depth:20,effect:"火矢が３回発生する。対象が倒れると術が途切れる。汚染＋8％。"},
+    {id:"return",name:"帰還",group:"補助",icon:"⌂",get mp(){return returnCost();},color:"return",effect:"探索中に野営地へ戻る。崩壊圏では使用不可。"},
+    {id:"echo",name:"残響",group:"凍結魔法",icon:"⟳",mp:9,color:"frozen",depth:20,effect:"魔力が３回反響する。対象が倒れると術が途切れる。汚染＋8％。"},
     {id:"mirror",name:"反転",group:"凍結魔法",icon:"⟐",mp:8,color:"frozen",depth:25,effect:"20 CTB刻、敵の反撃を半分に抑え、同じ量を返す。汚染＋10％。"}
   ];
   const reactionSpells=["heat","cool","corrode","rot","weather","air","discharge","manaCut","manaFeed","nullify","restore","repair","time"];
   const reactionDescriptions={heat:"耐熱性・液体の蒸発",cool:"耐寒性・液体の凍結と減速",corrode:"耐腐食性に応じた劣化",rot:"耐腐朽性に応じた劣化",weather:"耐風化性に応じた劣化",air:"気体を拡散",discharge:"麻痺解除・電力動力を減少",manaCut:"魔力動力を50%減少",manaFeed:"敵の魔力動力を50%回復",nullify:"情報構造を損傷・情報動力を50%減少",restore:"敵の情報構造・情報動力を回復",repair:"敵の構造回復・劣化解除",time:"対象の継続反応を4周期進行（CTB時刻は進めない）"};
   for(const id of reactionSpells){const op=BioLab.operations[id];magicBook.push({id,name:op.name,mp:op.mp,battleOnly:true,bioOnly:true,group:"物性・動力",color:id==="cool"?"ice":id==="heat"?"fire":id==="discharge"?"thunder":"frozen",effect:reactionDescriptions[id]});}
   const reactions={heat:"冷却後は熱衝撃で倍撃",cool:"次の加熱・三叉槍・大斧を強化",corrode:"脆化・次の武器攻撃＋35%",rot:"腐朽・体勢を2削る",weather:"脆化・次の武器攻撃＋35%"};
+  function mastery(id){
+    return !developer&&run.learnedSpells.has(({ice:"cool",thunder:"discharge",scatter:"air",unweave:"normalize"})[id]||id);
+  }
+  // Preview and resolution share the same per-hit calculation.
+  function attackPower(id){
+    const base=power()+9+(run.buffs?.might?6:0);
+    let n=damageFor("magic");
+    if(id==="unweave"||id==="scatter")n=Math.ceil(base*1.15);
+    else if(enemy.properties&&id!=="fire"){
+      const op=id==="ice"?"cool":id==="thunder"?"electric":null;
+      n=Math.ceil(base*(op?physical.reaction(enemy.properties,op).factor:1));
+    }else if(id==="ice")n=Math.max(1,n-3);
+    else if(id==="thunder")n+=["golem","guardian","captain","null"].includes(enemy.art)?14:5;
+    return mastery(id)?Math.ceil(n*1.25):n;
+  }
+  function aimedSpell(){
+    if(!enemy?.limit||!enemy.properties)return null;
+    return ({gas:"scatter",information:"unweave"})[enemy.visualConfig.material];
+  }
+  function attacking(id){return enemy?.limit&&["fire","ice","thunder","echo","scatter","unweave"].includes(id);}
   function reactionDamage(id){
     const factor=physical.reaction(material(),id).factor;
     const shock=id==="heat"&&enemy.chilled;
-    return Math.ceil((8+run.level)*factor*(shock?2:1)*(run.weapon==="staff"?1.5:1));
+    return Math.ceil((8+run.level)*factor*(mastery(id)?1.25:1)*(shock?2:1)*(run.weapon==="staff"?1.5:1));
   }
   function physicalSpell(id){return enemy?.limit&&Object.hasOwn(reactions,id);}
   function spellProblem(spell) {
@@ -1193,6 +1253,8 @@
       if(spell.id==="replace"&&!enemy.glitch)return "異常なし";
       if(spell.id==="inject"&&!run.bugs)return "異常片が必要";
     }
+    if(["scatter","unweave"].includes(spell.id)&&spell.id!==aimedSpell())return "対象外";
+    if(battle&&attacking(spell.id)&&!attackPower(spell.id))return "無効 ／ 威力 0・消費なし";
     if(run.mp<spell.mp) return "魔力が足りない";
     if(battle&&physicalSpell(spell.id)){
       if(!treeAllows(spell.id))return "未習得";
@@ -1231,6 +1293,7 @@
     const target=key===null?null:record().environment[key];
     if(!target&&pref.tab==="有効魔法")Object.assign(pref,{tab:"物理系",group:"熱・温度"});
     const groups=battle?{"戦闘":enemy.bioTrial?{...battleGroups,"物性・動力":reactionSpells}:enemy.limit?{...battleGroups,"物性":Object.keys(reactions)}:{...battleGroups}}:explorationGroups;
+    if(battle&&aimedSpell())groups["戦闘"]["攻撃"]=[aimedSpell(),...battleGroups["攻撃"]];
     if(battle&&!groups["戦闘"][pref.group])pref.group="攻撃";
     if(battle&&!enemy.mutable){
       delete groups["戦闘"]["禁術"];
@@ -1247,11 +1310,11 @@
       const alias=spec?.name||SkillTree.name(id);
       const rite=!developer&&rites[spec?.id||id];
       const name=rite&&rite!==alias?rite+" 〔"+alias+"〕":alias;
-      const cost=spec?.mp??def?.[1];
+      const cost=spec?.mp??(def&&mastery(id)?Math.max(1,def[1]-1):def?.[1]);
       const body=Environment.body.includes(id)&&id!=="detect";
       const canBody=!target&&body&&phase==="explore"&&run.floor<2;
       const problem=spec?spellProblem(spec):!def?"発動未実装":!treeAllows(id)?"未習得":run.mp<cost?"魔力が足りない":!target&&!canBody?"作用対象を選んでください":"";
-      entries.push({id,tab,group,name,cost,problem,desc:spec?((battle&&physicalSpell(id)&&("威力 "+reactionDamage(id)+" ／ "+reactions[id])||enemy?.bioTrial&&({fire:"可燃性に応じて燃焼、継続損傷",ice:"耐寒性・凍結に応じた損傷と減速",thunder:"耐電性に応じた損傷・麻痺、電力源には給電",poison:"耐毒性に応じた損傷・継続毒"})[spec.id]||spec.effect)+(battle&&initiative?" ／ 負荷 "+actionLoad(id):"")):spellDescriptions[id]||"",favoriteKey:id==="heal"?"heal":spec?"normal:"+spec.id:"env:"+id,action:()=>{
+      entries.push({id,tab,group,name,cost,problem,desc:spec?((battle&&attacking(id)&&("有効 ／ 威力 "+attackPower(id)+(id==="echo"?" ×3":"")+(mastery(id)?"・研究済":"")+" ／ "+spec.effect)||battle&&physicalSpell(id)&&("威力 "+reactionDamage(id)+" ／ "+reactions[id])||enemy?.bioTrial&&({fire:"可燃性に応じて燃焼、継続損傷",ice:"耐寒性・凍結に応じた損傷と減速",thunder:"耐電性に応じた損傷・麻痺、電力源には給電",poison:"耐毒性に応じた損傷・継続毒"})[spec.id]||spec.effect)+(battle&&initiative?" ／ 負荷 "+actionLoad(id):"")):spellDescriptions[id]||"",favoriteKey:id==="heal"?"heal":spec?"normal:"+spec.id:"env:"+id,action:()=>{
         if(problem||run.mp<cost)return;
         if(spec){closeModal();if(battle)act(spec.id==="fire"?"magic":spec.id);else if(spec.id==="return")confirmReturn();else{run.mp-=spec.mp;run.hp=Math.min(hpMax(),run.hp+30);castVisual("heal");setNote("治癒の光が傷を塞いだ。");render();}return;}
         const p=run.environmentBody; if(Digital.stopped(digitalHere(),p))return;
@@ -1644,14 +1707,7 @@ ${spell.effect}`,[
             await castVisual("frozen","echo");
           }
           if(resolveCombatDeath())return;
-          let damage=damageFor("magic");
-          if(enemy.properties){
-            const op=kind==="ice"?"cool":kind==="thunder"?"electric":"";
-            const factor=op?physical.reaction(enemy.properties,op).factor:1;
-            damage=Math.ceil((power()+9+(run.buffs.might?6:0))*factor);
-          }else
-          if(kind==="ice") damage=Math.max(1,damage-3);
-          if(!enemy.properties&&kind==="thunder") damage+=["golem","guardian","captain","null"].includes(enemy.art)?14:5;
+          const damage=attackPower(kind);
           enemy.hp=Math.max(0,enemy.hp-damage);
           total+=damage;
           hits++;
@@ -1667,7 +1723,7 @@ ${spell.effect}`,[
     }else{
       if(kind==="magic") run.mp-=spellCost;
       const exposed=enemy.art==="golem"&&enemy.turn%3===2;
-      const damage=Math.ceil(damageFor(kind)*(art?.ratio||1));
+      const damage=Math.ceil((kind==="magic"?attackPower("fire"):damageFor(kind))*(art?.ratio||1));
       S.play(kind==="cut"?"glitch":kind);
       if(kind==="magic") await castVisual("fire");
       if(kind==="sword"){
@@ -2139,6 +2195,10 @@ ${Environment.describe(target)}`;
     if(!run.hp){busy=true;watchedEnvironment=null;render();openModal("FALLEN","力尽きた",result.fatal?(here?.id==="D02"?"存在情報が消失した。":"落下により即死した。"):"環境ダメージで生命が尽きた。",[command("野営地へ","",()=>{closeModal();camp("野営地で回復した。");},"primary"),command("タイトルへ","",title)]);return true;}
     return false;
   }
+  function researchLeft(){
+    const seals=Object.entries(bosses).filter(([i,key])=>run.progress[i].defeated.has(key)).length;
+    return Math.max(0,2+run.deepest+seals*4-run.learnedSpells.size);
+  }
   function treeAllows(id){return !run.treeRestricted||!SkillTree.byId[id]||run.learnedSpells.has(id);}
   function environmentBodyMenu(){
     const p=run.environmentBody;
@@ -2236,15 +2296,15 @@ ${Environment.describe(target)}`;
     const previous=document.querySelector(".research-viewport");
     if(previous&&researchView.filter===filter){researchView.x=previous.scrollLeft;researchView.y=previous.scrollTop;}else if(researchView.filter!==filter){researchView={filter,x:0,y:0,zoom:0.8};}
     const T=SkillTree,L=run.learnedSpells;
-    openModal("ARCANE RESEARCH","魔法スキルツリー",`習得 ${L.size} / ${T.nodes.length} ／ 前提魔法を習得すると次の魔法を研究できる。`,[command("閉じる","",closeModal)]);
+    openModal("ARCANE RESEARCH","魔法スキルツリー",developer?`習得 ${L.size} / ${T.nodes.length}`:`研究点 ${researchLeft()} ／ 新階＋1・ボス＋4。対応する攻撃・物性術は威力＋25%、探索術は消費MP−1（最低1）。`,[command("閉じる","",closeModal)]);
     const host=$("dialogFields"), panel=document.createElement("div");panel.className="research-tree";host.append(panel);
     const el=(tag,cls,txt,parent=panel)=>{const a=document.createElement(tag);a.className=cls;a.textContent=txt;parent.append(a);return a;};
     const btn=(parent,label,fn,disabled=false)=>{const b=el("button","",label,parent);b.type="button";b.disabled=disabled;b.addEventListener("click",fn);return b;};
     const tabs=el("div","research-tabs","");for(const [k,v] of [["all","全系統"],["physical","物理"],["digital","デジタル"],["forbidden","禁術"]]){const b=btn(tabs,v,()=>skillTreeMenu(k));b.setAttribute("aria-pressed",String(filter===k));}
-    const tools=el("div","research-tools","");btn(tools,run.treeRestricted?"環境魔法：習得制限あり":"環境魔法：自由試験",()=>{run.treeRestricted=!run.treeRestricted;skillTreeMenu(filter,selected);});
+    const tools=el("div","research-tools","");if(developer)btn(tools,run.treeRestricted?"環境魔法：習得制限あり":"環境魔法：自由試験",()=>{run.treeRestricted=!run.treeRestricted;skillTreeMenu(filter,selected);});
     if(developer){btn(tools,"全習得（試験）",()=>{T.learnAll(L);skillTreeMenu(filter,selected);});btn(tools,"習得リセット",()=>{L.clear();skillTreeMenu(filter);});}
-    el("p","research-note","環境魔法の研究は無料。禁術は本編のB11F以降、一般敵との戦闘で使える。");
-    if(selected&&T.byId[selected]){const n=T.byId[selected],missing=T.missing(selected,L),detail=el("div","research-detail","");el("strong","",(!developer&&rites[selected]||T.name(selected)),detail);el("p","",`Tier ${n.tier} ／ 前提：${n.requires.map(T.name).join(" ＋ ")||"なし"}`,detail);el("p","",L.has(selected)?"習得済み":missing.length?"未習得の前提："+missing.map(T.name).join("、"):"研究可能",detail);if(n.category==="forbidden")el("p","",selected==="replace"?"異常体から異常を抜き取り、異常片を得る。":"異常片を消費して一般敵を変異させる。",detail);btn(detail,"習得する",()=>{T.learn(selected,L);skillTreeMenu(filter,selected);},L.has(selected)||missing.length>0);}
+    el("p","research-note",developer?"実験室では研究無料。":"4術研究するごとに最大MP＋1。火は火矢、冷却は氷針、放電は雷撃も強化。");
+    if(selected&&T.byId[selected]){const n=T.byId[selected],missing=T.missing(selected,L),detail=el("div","research-detail","");el("strong","",(!developer&&rites[selected]||T.name(selected)),detail);el("p","",`Tier ${n.tier} ／ 前提：${n.requires.map(T.name).join(" ＋ ")||"なし"}`,detail);el("p","",L.has(selected)?"習得済み":missing.length?"未習得の前提："+missing.map(T.name).join("、"):"研究可能",detail);if(n.category==="forbidden")el("p","",selected==="replace"?"異常体から異常を抜き取り、異常片を得る。":"異常片を消費して一般敵を変異させる。",detail);btn(detail,developer?"習得する":"研究する（1点）",()=>{if(developer||researchLeft()){T.learn(selected,L);renderStats();}skillTreeMenu(filter,selected);},L.has(selected)||missing.length>0||(!developer&&!researchLeft()));}
     const layout=T.layouts[filter]||T.layouts.all;
     const legend=el("div","research-legend","");for(const [state,label] of [["learned","習得済"],["ready","研究可能"],["locked","未解放"]])el("span",state,label,legend);
     const zoomBar=el("div","research-tools research-zoom","");
@@ -2263,6 +2323,11 @@ ${Environment.describe(target)}`;
     scale(researchView.zoom);viewport.scrollLeft=researchView.x;viewport.scrollTop=researchView.y;
     document.querySelector(".dialog").classList.add("research-dialog");document.querySelector(".dialog").scrollTop=0;
   }
+  $("chapterLog").addEventListener("click",()=>{
+    if(busy||phase!=="explore"||developer||!$("modal").hidden)return;
+    const i=chapter();
+    openModal("CHAPTER 0"+(i+1),chapterNames[i],story[i]+"\n\n"+(run.progress[i*5+3].seen.has("memory")?memories[i]:"B"+(i*5+4)+"F　東の分岐に、二人の手がかりがある。"),[command("探索に戻る","",closeModal)]);
+  });
   $("skillTree").addEventListener("click",()=>{if(!busy&&$("modal").hidden)skillTreeMenu();});
   function startObstacleTest(index){start(0,true);enter(index,"障害物試験区画。正面を向いて［調べる］。",{x:1,y:9,dir:2});}
   $("testB1").addEventListener("click",()=>startObstacleTest(0));
@@ -2272,6 +2337,7 @@ ${Environment.describe(target)}`;
   $("startDeep").addEventListener("click",()=>start(5));
   $("startThird").addEventListener("click",()=>start(10));
   $("startFourth").addEventListener("click",()=>start(15));
+  $("startDev").hidden=globalThis.location?.hostname!=="localhost"&&globalThis.location?.hostname!=="127.0.0.1";
   $("startDev").addEventListener("click",()=>{start(0,true);developerPanel();});
   $("dev").addEventListener("click",developerPanel);
   $("foeArtToggle").addEventListener("click",()=>{if(phase!=="battle"||busy)return;if(enemy.limit)return fencing();composedArt=!composedArt;try{localStorage.setItem("abyss-composed-art",composedArt?"composite":"legacy");}catch(e){}syncFoeArt();});

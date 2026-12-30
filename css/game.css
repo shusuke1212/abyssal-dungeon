@@ -172,3 +172,15 @@
 #commands .full small{display:inline;margin-left:8px}
 .dialog button .sigil{float:left;width:46px;height:46px;object-fit:cover;margin-right:10px}
 #dialogFields .stair{display:block;width:100%;height:clamp(90px,24vh,210px);object-fit:cover;margin-bottom:12px}
+
+#growth{font-size:13px;color:#e2ca96;letter-spacing:.04em;text-align:right;margin:0 0 4px}
+#startDev[hidden]{display:none}
+@media(max-width:600px){
+  .commands button small,.dialog button small,.stat,.deck .eyebrow,.ctb-order span,#hint,.gear{font-size:12px;line-height:1.32}
+  #note{font-size:14px;line-height:1.48}
+  .magic-row .magic-choice small{font-size:13px}
+}
+#chapterLog{position:absolute;top:84px;left:12px;z-index:2;background:#17110ddb;color:#f1d19a;border:1px solid #906943;padding:7px 10px;font-size:12px}
+#chapterLog[hidden]{display:none}
+.dialog .magic-choice:disabled{opacity:1;color:#bcaf9e;background:#1c1917;border-color:#514538}
+.dialog .magic-choice:disabled small{color:#cabaad}

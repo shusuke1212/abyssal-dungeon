@@ -37,7 +37,7 @@ const storage=new Map();
 global.localStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)};
 global.setTimeout=(fn,t)=>{now+=t;fn()};
 const code=fs.readFileSync(require.resolve('../js/game.js'),'utf8');
-eval(code.replace('function drawFoeGraphic(){','function drawFoeGraphic(){return;').replace('  title();\n  setInterval','  window.test={get run(){return run},get foe(){return enemy},act,damageFor,fields,signature,plan,balconies,patterns,beginBattle,move,enter,inspect,encode,decode,resumeGame,saveGame,finish,clock};title();\n  setInterval'));
+eval(code.replace('function drawFoeGraphic(){','function drawFoeGraphic(){return;').replace('  title();\n  setInterval','  window.test={get run(){return run},get foe(){return enemy},act,attackPower,researchLeft,returnCost,damageFor,fields,signature,plan,balconies,patterns,beginBattle,move,enter,inspect,encode,decode,resumeGame,saveGame,finish,clock};title();\n  setInterval'));
 const G=global.test,D=Dungeon;
 const first=()=>get('dialogButtons').children[0].click();
 const dirs=[[0,-1],[1,0],[0,1],[-1,0]];
@@ -130,6 +130,42 @@ async function walk(k){
  const preHeat=G.foe.hp;
  await G.act("terrain","heat");
  assert.equal(preHeat-G.foe.hp,18);assert.ok(!G.foe.chilled);
+ for(const [id,counter] of [["bugling","unweave"],["wraith","scatter"]]){
+   get("startFourth").click();await G.beginBattle(id,1);
+   const mp=G.run.mp,hp=G.foe.hp;
+   for(const kind of ["magic","ice","thunder"])await G.act(kind);
+   assert.equal(G.run.mp,mp);assert.equal(G.foe.hp,hp);assert.equal(G.foe.turn,0);
+   const dmg=G.attackPower(counter);await G.act(counter);
+   assert.equal(G.foe.hp,hp-dmg);assert.ok(dmg>0);
+ }
+ get("start").click();G.enter(0,"");await G.beginBattle("goblin",1);
+ const lightning=G.attackPower("thunder");
+ G.run.learnedSpells.add("discharge");assert.equal(G.attackPower("thunder"),Math.ceil(lightning*1.25));
+ G.run.learnedSpells.clear();
+ const forecast=G.attackPower("fire");assert.equal(forecast,9);
+ assert.equal(G.researchLeft(),2);G.run.learnedSpells.add("fire");assert.equal(G.researchLeft(),1);
+ await G.act("magic");assert.equal(G.foe.hp,30-Math.ceil(forecast*1.25));
+ assert.equal(G.returnCost(),4);G.run.progress[0].returns=4;assert.equal(G.returnCost(),10);
+ console.log("PASS immunity costs no MP or turn, counter-spells, forecast, research and return cost");
+ for(let n=3;n<30;n+=5){
+   get("start").click();G.enter(n,"",{x:9,y:1,dir:2});
+   const f=Chapter.floors[n],depth=3+Math.floor(n/10);
+   assert.ok(f.enemies["10,1"]);
+   for(let j=1;j<depth;j++)await G.move(1);
+   D.turn(-1);const key="10,"+depth;
+   const wall=G.run.progress[n].environment[key];
+   assert.ok(Environment.blocked(wall));
+   if(wall.kind==="metal"||wall.kind==="rock"){
+     Environment.cast(wall,wall.kind==="metal"?"corrode":"weather",{});Environment.tick(wall,60);
+   }else{
+     G.run.weapon=wall.kind==="icewall"?"hammer":"hatchet";G.inspect();first();
+   }
+   assert.ok(!Environment.blocked(wall));await G.move(1);assert.equal(D.key(),key);
+   for(let j=10;j<f.map[1].indexOf("X");j++)await G.move(1);
+   D.turn(-1);for(let j=depth;j>1;j--)await G.move(1);
+   assert.equal(get("modal").hidden,false);first();assert.equal(G.run.floor,n+1);
+ }
+ console.log("PASS six alternate routes to stairs");
  const names=new Set();
  for(const [id,item] of Object.entries(Chapter.gear)){
    if(!item.perk)continue;
