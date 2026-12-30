@@ -142,10 +142,10 @@ const cast=n=>{command('魔法');const search=find(get('dialogFields'),e=>e.tag=
  // Antidote and poison spell share the logical clock.
  click('dialogButtons','野営地へ');
  get('startDev').click();inputFor('主人公速度').value=200;inputFor(poisonLabel).value=6;
- click('dialogButtons','CTB試験戦');cast('解毒');
+ click('dialogButtons','CTB試験戦');cast('キュアポイズン');
  await new Promise(r=>setTimeout(r,350));
  assert.doesNotMatch(get('spellStatus').textContent,/毒/);advance(1000);assert.equal(hp(),70);
- cast('毒の付与');await new Promise(r=>setTimeout(r,600));
+ cast('ポイズン');await new Promise(r=>setTimeout(r,600));
  assert.match(get('spellStatus').textContent,/敵：毒/);
  const initialEnemy=parseFloat(get('foeHp').style.width);advance(5000);
  assert.equal(parseFloat(get('foeHp').style.width),initialEnemy);
@@ -185,13 +185,13 @@ const cast=n=>{command('魔法');const search=find(get('dialogFields'),e=>e.tag=
  }
  // Haste/slow use CTB status expiry, with heavy weapon but standard spell recovery.
  get('startDev').click();inputFor('武器').value='trialgreatsword';click('dialogButtons','CTB試験戦');
- cast('加速');await new Promise(r=>setTimeout(r,700));
+ cast('ヘイスト');await new Promise(r=>setTimeout(r,700));
  assert.match(get('ctbOrder').textContent,/CTB 16.7刻.*速度 自150 敵100/);
- assert.match(get('spellStatus').textContent,/加速/);
+ assert.match(get('spellStatus').textContent,/ヘイスト/);
  await command('斬る');assert.match(get('ctbOrder').textContent,/CTB 26.7刻/);
- cast('減速');await new Promise(r=>setTimeout(r,700));
+ cast('スロウ');await new Promise(r=>setTimeout(r,700));
  assert.match(get('ctbOrder').textContent,/CTB 33.3刻.*速度 自150 敵50/);
- assert.match(get('spellStatus').textContent,/敵：減速/);
+ assert.match(get('spellStatus').textContent,/敵：スロウ/);
  const frozen=get('ctbOrder').textContent;advance(60000);assert.equal(get('ctbOrder').textContent,frozen);
  await command('防御');assert.match(get('ctbOrder').textContent,/速度 自100 敵50/);
  await command('防御');await command('防御');assert.match(get('ctbOrder').textContent,/速度 自100 敵100/);
@@ -242,7 +242,7 @@ const cast=n=>{command('魔法');const search=find(get('dialogFields'),e=>e.tag=
  }
  async function castBio(name){cast(name);await new Promise(r=>setTimeout(r,650));}
  await freshBio('metal','mana');
- await castBio('火矢');assert.match(get('ctbOrder').textContent,/敵HP 60\/60/);
+ await castBio('ファイアアロー');assert.match(get('ctbOrder').textContent,/敵HP 60\/60/);
  await castBio('腐食');assert.match(get('spellStatus').textContent,/敵：腐食/);
  const corroded=get('ctbOrder').textContent;advance(60000);assert.equal(get('ctbOrder').textContent,corroded);
  await command('防御');assert.notEqual(get('ctbOrder').textContent,corroded);
@@ -254,7 +254,7 @@ const cast=n=>{command('魔法');const search=find(get('dialogFields'),e=>e.tag=
  assert.equal(hp(),beforeHP);
  command('魔法');assert.match(cards()[0].textContent,/前回の戦闘：勝利.*動力 0%/s);click('dialogButtons','閉じる');
  await freshBio('water');
- await castBio('氷針');assert.match(get('spellStatus').textContent,/敵：冷却/);
+ await castBio('アイスニードル');assert.match(get('spellStatus').textContent,/敵：冷却/);
  assert.match(get('ctbOrder').textContent,/敵75/);await command('退く');
  console.log('PASS v5.6 B3 integrated magic reactions, corrosion CTB, information immunity, power-stop victory and liquid freeze');
  console.log('PASS generated creatures: B3 stats, CTB speed, HP/defense/MP, actual enemy spell, immutable bench, restored player and trial records');

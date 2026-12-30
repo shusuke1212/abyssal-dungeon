@@ -20,12 +20,12 @@ const root=path.resolve(__dirname,'..','..');
   await click('魔法');await page.getByLabel('構成物質',{exact:true}).selectOption(material);await page.getByLabel('エネルギー源',{exact:true}).selectOption(energy);
   await dialog('分類を適用').click();await dialog('実験体と戦う').click();await ready();
  }
- await start('metal','mana');await cast('火矢');assert.match(await text('ctbOrder'),/敵HP 60\/60/);
+ await start('metal','mana');await cast('ファイアアロー');assert.match(await text('ctbOrder'),/敵HP 60\/60/);
  await cast('腐食');assert.match(await text('spellStatus'),/敵：腐食/);await click('退く');
  await start('information','data');await click('斬る');await ready();assert.match(await text('ctbOrder'),/敵HP 60\/60/);
  await cast('ヌル');assert.match(await text('ctbOrder'),/動力 50%/);await cast('ヌル');assert.match(await text('note'),/生体戦で勝利。動力停止/);
  await click('魔法');assert.match(await text('dialogFields'),/前回の戦闘：勝利.*動力 0%/s);await dialog('閉じる').click();
- await start('water','neutral');await cast('氷針');assert.match(await text('spellStatus'),/敵：冷却/);assert.match(await text('ctbOrder'),/敵75/);
+ await start('water','neutral');await cast('アイスニードル');assert.match(await text('spellStatus'),/敵：冷却/);assert.match(await text('ctbOrder'),/敵75/);
  assert.equal(errors.length,0,errors.join('\n'));console.log('PASS Chromium mobile viewport: B3 metal corrosion/fire resistance, information power stop, water freezing, no page errors');
  }finally{if(browser)await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

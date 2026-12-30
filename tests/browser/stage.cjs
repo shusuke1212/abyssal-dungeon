@@ -35,7 +35,7 @@ try{browser=await chromium.launch({headless:true,executablePath:process.env.CHRO
    window.cues=[];
    const play=Stage.play;Stage.play=(...args)=>{cues.push(args[0]);return play(...args)};
  });
- await page.locator("#commands").getByRole("button",{name:/^魔法/}).click();await page.locator('input[type=search]').fill('灰鴉');
+ await page.locator("#commands").getByRole("button",{name:/^魔法/}).click();await page.locator('input[type=search]').fill('火矢');
  await page.locator('.magic-choice').first().click();
  await page.waitForTimeout(280);
  if(process.env.SHOTS)await page.screenshot({path:"/tmp/spell.png"});

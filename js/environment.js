@@ -1,6 +1,6 @@
 "use strict";
 window.Environment=(()=>{
- const spells={cool:['冷却',4],heat:['加熱',4],fire:['発火',3],rot:['腐朽',4],corrode:['腐食',4],dry:['乾燥',3],purify:['浄化',4],resistPoison:['耐毒',3],antidote:['解毒',3],resistHeat:['耐熱',3],heal:['治癒',5],resistCold:['耐寒',3],sublime:['昇華',6],weather:['風化',4],water:['水流',4],time:['時間加速',5],poison:['毒の付与',3],electric:['雷撃',6],harden:['硬化',4],sword:['剣で切る',0]};
+ const spells={cool:['冷却',4],heat:['加熱',4],fire:['ファイアアロー',3],rot:['腐朽',4],corrode:['腐食',4],dry:['乾燥',3],purify:['浄化',4],resistPoison:['ポイズンガード',3],antidote:['キュアポイズン',3],resistHeat:['耐熱',3],heal:['ヒール',5],resistCold:['耐寒',3],sublime:['昇華',6],weather:['風化',4],water:['水流',4],time:['時間加速',5],poison:['ポイズン',3],electric:['雷撃',6],harden:['硬化',4],sword:['剣で切る',0]};
  const names={P01:'池・水没した通路',P02:'毒の沼',P03:'溶岩の池',P04:'底なし沼',P05:'木製の壁',P06:'鉄格子',P07:'密生した植物',P08:'巨大な氷塊',P09:'巨大な岩石',P10:'崩落した通路'};
  const initial={P01:'water',P02:'water',P03:'lava',P04:'mud',P05:'wood',P06:'metal',P07:'plant',P08:'icewall',P09:'rock',P10:'rubble'};
  const labels={water:'水',lava:'溶岩',mud:'泥沼',wood:'木材',metal:'金属',plant:'植物',icewall:'氷塊',rock:'岩石',rubble:'瓦礫',ice:'凍結した足場',solid:'凝固した溶岩',sand:'砂・小石',ground:'安全な地面',hotwater:'熱湯'};
@@ -31,7 +31,7 @@ window.Environment=(()=>{
  function describe(s){return [labels[s.kind],blocked(s)?'通行不可':'通行可',opaque(s)?'視界遮断':'',s.poison?'毒性あり':'',s.electric?'帯電 '+s.electric:'',s.hot?'高温 '+s.hot:'',s.burn?'燃焼 '+s.burn:'',s.decay?'劣化 '+s.decay:'',s.thaw?'融解まで '+s.thaw:'',s.kind==='rubble'?`石材:${+s.stone} 木材:${+s.wood} 金属:${+s.metal} ${s.fixed?'固定済':'不安定'}`:'',s.growth?'繁茂 '+s.growth:''].filter(Boolean).join(' ／ ');}
  function visual(s,o){const colors={water:s.poison?'#6ca13b':'#397dba',ice:'#a6dff5',lava:'#ee632b',solid:'#55545b',mud:'#615345',hotwater:'#e68e62',sand:'#ad9975',ground:'#716754'};return {...o,style:s.burn?'flame':s.electric?'electric':colors[s.kind]?'water':s.kind==='plant'?'vines':o.style,color:s.burn?'#ff8230':s.electric?'#a5d9ff':colors[s.kind]||o.color};}
  // Phase II: shared structural, atmospheric and mana states.
- Object.assign(spells,{genWater:['水生成',5],genLava:['溶岩生成',8],genMud:['土砂生成',5],genPlant:['植物生成',5],repair:['修復',5],air:['気流',4],light:['発光',3],night:['暗視',3],genFog:['霧生成',4],shade:['遮光',4],resistElectric:['耐電',3],discharge:['放電',4],detect:['探知',2],genSlime:['粘液生成',4],manaCut:['魔力遮断',5],manaDrain:['魔力吸収',4],manaDisrupt:['魔力干渉',4],barrier:['障壁生成',6],manaFeed:['魔力供給',4]});
+ Object.assign(spells,{genWater:['水生成',5],genLava:['溶岩生成',8],genMud:['土砂生成',5],genPlant:['植物生成',5],repair:['修復',5],air:['気流',4],light:['発光',3],night:['暗視',3],genFog:['霧生成',4],shade:['遮光',4],resistElectric:['耐電',3],discharge:['放電',4],detect:['探知',2],genSlime:['粘液生成',4],manaCut:['魔力遮断',5],manaDrain:['魔力吸収',4],manaDisrupt:['魔力干渉',4],barrier:['バリア',6],manaFeed:['魔力供給',4]});
  Object.assign(names,{P11:'断崖・深い溝',P12:'壊れた橋',P13:'有毒ガス',P14:'濃霧',P14B:'暗闇',P15:'炎の壁',P16:'砂嵐',P17:'放電地帯',P18:'脆い床',P19:'粘着物質',P20:'魔法障壁'});
  Object.assign(initial,{P11:'gap',P12:'structure',P13:'gas',P14:'fog',P14B:'dark',P15:'flame',P16:'sandstorm',P17:'charged',P18:'structure',P19:'slime',P20:'barrier'});
  Object.assign(labels,{gap:'深い溝',structure:'足場',gas:'有毒ガス',fog:'濃霧',dark:'暗闇',flame:'炎',sandstorm:'砂嵐',charged:'放電地帯',slime:'粘液',barrier:'魔法障壁',vapor:'水蒸気'});

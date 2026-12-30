@@ -5,9 +5,9 @@
  const M=root.BioMaster, P=root.PhysicalMaster, clamp=x=>Math.max(0,Math.min(100,x));
  const operations={
   sword:{name:"斬撃",mp:0},heat:{name:"加熱",mp:4},cool:{name:"冷却",mp:4},
-  fire:{name:"発火",mp:3},electric:{name:"雷撃",mp:6},poison:{name:"毒の付与",mp:3},antidote:{name:"解毒",mp:3},
+  fire:{name:"ファイアアロー",mp:3},electric:{name:"雷撃",mp:6},poison:{name:"ポイズン",mp:3},antidote:{name:"キュアポイズン",mp:3},
   corrode:{name:"腐食",mp:4},rot:{name:"腐朽",mp:4},weather:{name:"風化",mp:4},
-  heal:{name:"治癒",mp:5},repair:{name:"修復",mp:5},manaCut:{name:"魔力遮断",mp:5},manaFeed:{name:"魔力供給",mp:4},
+  heal:{name:"ヒール",mp:5},repair:{name:"修復",mp:5},manaCut:{name:"魔力遮断",mp:5},manaFeed:{name:"魔力供給",mp:4},
   air:{name:"気流",mp:4},discharge:{name:"放電",mp:4},nullify:{name:"ヌル",mp:4},restore:{name:"リストア",mp:4},time:{name:"時間加速",mp:5}
  };
  const stateNames={burn:"燃焼",poison:"毒",cold:"冷却",electric:"麻痺",corrode:"腐食",rot:"腐朽",weather:"風化"};
@@ -63,7 +63,7 @@
    case "weather":hit(6,"weather");break;
    case "air":hit(15);break;
    case "heal":
-    if(typeof p.regeneration!=="number"||p.regeneration===0){reason="治癒対象外";break;}
+    if(typeof p.regeneration!=="number"||p.regeneration===0){reason="ヒール対象外";break;}
     if(!s.hp){reason="HP 0：試験再設置が必要";break;}
     hurt(s,-20*p.regeneration/2.5);s.status.burn=0;break;
    case "repair":

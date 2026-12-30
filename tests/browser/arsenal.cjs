@@ -29,10 +29,10 @@ try{browser=await chromium.launch({headless:true,executablePath:process.env.CHRO
  await page.locator("#commands").getByRole("button",{name:/^魔法/}).click();
  await click("物性");
  if(process.env.SHOTS)await page.screenshot({path:"/tmp/magic5.png"});
- await click("冬籠り");await turn();
+ await click("冷却");await turn();
  if(process.env.SHOTS)await page.screenshot({path:"/tmp/hammer5.png"});
  await page.locator("#commands").getByRole("button",{name:/^魔法/}).click();
- await click("赤炉の息");await page.waitForTimeout(600);
+ await click("加熱");await page.waitForTimeout(600);
  assert.deepEqual(errors,[]);console.log("PASS weapon change, cooling and thermal shock");
  }finally{if(browser)await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -24,7 +24,7 @@ try{browser=await chromium.launch({headless:true,executablePath:process.env.CHRO
  await click("鉄環");
  await page.locator("#commands").getByRole("button",{name:/^魔法/}).click();
  await click("物性");
- await click("錆びの聖痕");
+ await click("腐食");
  await page.waitForFunction(()=>document.querySelector("#objective").textContent.includes("あなたの手番"));
  await click("剣技");await click("部位と地形");
  assert.match(await page.locator("#dialogButtons").innerText(),/破壊済み/);

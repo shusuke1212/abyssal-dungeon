@@ -8,6 +8,7 @@ tests/browser/bio-reactions-browser-test.cjs
 PASS Chromium mobile viewport: B3 metal corrosion/fire resistance, information power stop, water freezing, no page errors
 tests/browser/camp.cjs
 PASS camp, field preparation, trap, ice and retreat
+tests/campaign.cjs
 PASS corrosion and hammer
 PASS immunity costs no MP or turn, counter-spells, forecast, research and return cost
 PASS six alternate routes to stairs
@@ -126,6 +127,9 @@ tests/shared-reactions-test.cjs
 PASS shared physical criteria, terrain conversion, creature damage, phases, resistance, power-stop, CTB status and null/unknown
 tests/skill-tree-test.cjs
 PASS 56 nodes, valid prerequisites, locked/available/learned, all reachable
+tests/browser/spell-names.cjs
+PASS RC8 save load and re-save { x: 2, y: 7, dir: 1 }
+PASS spell names, old search aliases, library, research and battle buttons at 320 / 390 / 430
 tests/browser/stage.cjs
 PASS real-time spell, death cue, inventory, mute and scene music [ 'hit', 'attack', 'hit', 'attack', 'hit', 'death' ]
 tests/browser/stationary-browser-test.cjs

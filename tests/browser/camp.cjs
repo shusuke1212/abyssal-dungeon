@@ -18,13 +18,13 @@ try{browser=await chromium.launch({headless:true,executablePath:process.env.CHRO
  await click("野営広場");await click("工房で罠を補充");
  await click("石門へ");await click("探索へ進む");
  await click("進む");await click("進む");await click("右を向く");await page.waitForTimeout(350);
- await click("仕込み");await click("霜の刻印");await click("泉招き");
+ await click("仕込み");await click("霜の刻印");await click("水生成");
  if(process.env.SHOTS)await page.screenshot({path:"/tmp/setup7.png"});
  await click("準備を終える");await click("進む");
  const turn=()=>page.waitForFunction(()=>document.querySelector("#objective").textContent.includes("あなたの手番"));
  await turn();assert.match(await page.locator("#poise").innerText(),/冷却/);
  await click("剣技");await click("部位と地形");
- await click("水たまり → 冬籠り");
+ await click("水たまり → 冷却");
  await turn();await click("退く");await click("進む");await turn();
  assert.doesNotMatch(await page.locator("#poise").innerText(),/冷却/);
  assert.match(await page.locator("#commands").innerText(),/氷床/);

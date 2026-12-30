@@ -511,7 +511,7 @@ const nodes=[
  }
 ];
 const byId=Object.fromEntries(nodes.map(n=>[n.id,n]));
-const names={poison:'毒生成',replace:'エクストラクト',inject:'インプラント'};
+const names={replace:'エクストラクト',inject:'インプラント'};
 const name=id=>names[id]||Environment.spells[id]?.[0]||id;
 const missing=(id,learned)=>byId[id].requires.filter(x=>!learned.has(x));
 function learn(id,learned){if(!byId[id]||learned.has(id)||missing(id,learned).length)return false;learned.add(id);return true;}

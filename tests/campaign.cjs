@@ -179,7 +179,7 @@ async function walk(k){
  console.log("PASS six armories, zero MP tool routes, loot and reload");
  get("start").click();G.enter(0,"",{x:1,y:5,dir:1});
  command("仕込み");first();
- click("dialogButtons","泉招き → 水たまり");click("dialogButtons","準備を終える");
+ click("dialogButtons","水生成 → 水たまり");click("dialogButtons","準備を終える");
  G.resumeGame(G.encode());
  assert.deepEqual(G.run.progress[0].sites["2,5"],{trap:"snare",field:"water"});
  assert.equal(G.run.kit.snare,0);
