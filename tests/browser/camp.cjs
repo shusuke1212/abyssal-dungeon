@@ -12,6 +12,17 @@ try{browser=await chromium.launch({headless:true,executablePath:process.env.CHRO
  await page.goto("http://127.0.0.1:"+server.address().port+"/index.html");
  const click=label=>page.getByRole("button",{name:new RegExp("^"+label)}).first().click();
  await page.locator("#start").click();
+ await click("魔法研究");
+ const node=name=>page.locator(".graph-node").filter({hasText:new RegExp("^"+name+"T")});
+ await node("水生成").click();
+ assert.ok(await page.locator(".research-detail button").isDisabled());
+ assert.ok(await page.getByRole("button",{name:/研究点を振り直す/}).isDisabled());
+ assert.match(await page.locator("#dialogText").innerText(),/研究点 3 .*習得 0/);
+ for(const name of "水流 冷却 水生成".split(" ")){
+   await node(name).click();
+   await click("研究する");
+ }
+ await page.locator("#dialogButtons button").last().click();
  page.setDefaultTimeout(6500);
  await page.waitForTimeout(600);
  if(process.env.SHOTS)await page.screenshot({path:"/tmp/camp7.png"});

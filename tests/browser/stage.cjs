@@ -3,7 +3,7 @@ const {chromium}=require('playwright');
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(__dirname,'..','..');
 (async()=>{
- const server=http.createServer((req,res)=>{const f=path.join(root,new URL(req.url,'http://localhost').pathname);fs.readFile(f,(err,data)=>{if(err){res.writeHead(404);return res.end();}res.setHeader('Content-Type',({'.html':'text/html','.js':'text/javascript','.css':'text/css','.webp':'image/webp'})[path.extname(f)]||'application/octet-stream');res.end(data);});});
+ const server=http.createServer((req,res)=>{const f=path.join(root,new URL(req.url,'http://localhost').pathname);fs.readFile(f,(err,data)=>{if(err){res.writeHead(404);return res.end();}res.setHeader('Content-Type',({'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.webp':'image/webp'})[path.extname(f)]||'application/octet-stream');res.end(data);});});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  let browser;
 try{browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH,args:["--no-sandbox"]});
@@ -17,6 +17,12 @@ try{browser=await chromium.launch({headless:true,executablePath:process.env.CHRO
  await page.goto("http://127.0.0.1:"+server.address().port+"/index.html");
  const click=label=>page.getByRole("button",{name:new RegExp("^"+label)}).first().click();
  await page.locator("#start").click();
+ await click("魔法研究");
+ for(const name of ["加熱","ファイアアロー"]){
+   await page.locator(".graph-node").filter({hasText:new RegExp("^"+name+"T")}).click();
+   await click("研究する");
+ }
+ await page.locator("#dialogButtons button").last().click();
  await page.waitForFunction(()=>tracks[0]?.currentTime>0);
  await page.locator("#sound").click();
  assert.ok(await page.evaluate(()=>tracks[0].paused));

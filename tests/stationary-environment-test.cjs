@@ -26,7 +26,7 @@ global.matchMedia=()=>({matches:true});global.requestAnimationFrame=()=>1;
 global.Image=class{constructor(){this.complete=true;this.naturalWidth=640;}};
 global.localStorage={getItem:()=>null};
 global.DungeonSound={play:noop,wake:noop};global.MagicVFX={clear:noop,play:async()=>{},finish:async()=>{}};
-for(const file of ['physical-master','chapter','environment','digital','skill-tree','floor-plane','obstacle-art','bio-master','bio-combat','bio-lab','monster-shadow','monster-visual','dungeon','world-clock','ctb','game'])require('../js/'+file+'.js');
+for(const file of ['physical-master','chapter','arsenal','environment','digital','skill-tree','floor-plane','obstacle-art','bio-master','bio-combat','bio-lab','monster-shadow','monster-visual','dungeon','world-clock','ctb','game'])require('../js/'+file+'.js');
 const find=(root,pred)=>pred(root)?root:root.children.map(e=>find(e,pred)).find(Boolean);
 const click=(parent,name)=>{const b=find(get(parent),e=>e.tag==='button'&&e._text===name);assert.ok(b,name);return b.click();};
 const command=n=>click('commands',n);

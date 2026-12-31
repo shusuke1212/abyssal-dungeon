@@ -184,3 +184,21 @@
 #chapterLog[hidden]{display:none}
 .dialog .magic-choice:disabled{opacity:1;color:#bcaf9e;background:#1c1917;border-color:#514538}
 .dialog .magic-choice:disabled small{color:#cabaad}
+
+/* RC9 inventory and collection */
+.pack-tabs{display:flex;gap:5px;margin:.45rem 0}
+.pack-tabs button{min-width:0;flex:1;padding:9px 2px;font-size:13px}
+.dialog[data-panel="PACK"] .dialog-buttons button[data-grade]{position:relative;padding:10px 7px 10px 55px;text-align:left;border-left:3px solid #907b65}
+.dialog[data-panel="PACK"] button .gear-icon{position:absolute;left:7px;top:50%;transform:translateY(-50%);width:39px;height:39px;object-fit:contain}
+.dialog[data-panel="PACK"] .dialog-buttons button[data-grade="1"]{border-left-color:#91c393}
+.dialog[data-panel="PACK"] .dialog-buttons button[data-grade="2"]{border-left-color:#83b7ee}
+.dialog[data-panel="PACK"] .dialog-buttons button[data-grade="3"]{border-left-color:#cf9dfa}
+.dialog[data-panel="PACK"] .dialog-buttons button[data-grade="4"]{border-left-color:#ffbf52}
+.dialog[data-panel="NAME"] input{width:100%;font-size:16px;padding:.7rem;color:#fbe0ae;background:#1e1715;border:1px solid #ac8553}
+.dialog[data-panel="COLLECTION"] button:disabled{opacity:.86}
+.dialog[data-panel="PACK"] small,.dialog[data-panel="TRADE"] small{font-size:13px;line-height:1.4}
+
+.weapon-art{display:block;width:min(40vw,162px);border:1px solid #c49656;margin:.6rem auto;border-radius:8px;box-shadow:0 4px 24px #0009}
+.output-control{display:flex;align-items:center;justify-content:space-between;gap:5px;margin:-3px 0 7px;padding:3px;background:#1a1614;border:1px solid #675337;border-radius:5px;color:#f5d7a1;font-size:13px}
+.dialog .output-control button{min-width:43px;min-height:39px;padding:5px;font-size:18px}
+.dialog[data-panel="SMITH"] small,.dialog[data-panel="FORGE"] small,.dialog[data-panel="RECLAIM"] small{font-size:13px;line-height:1.45}

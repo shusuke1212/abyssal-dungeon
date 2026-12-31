@@ -1,5 +1,9 @@
+tests/arsenal-test.cjs
+PASS 96 unique weapons, 65 graph nodes, proficiency thresholds, duplicate IDs, protection, sell, full storage, quest reserve and rarity
 tests/browser/arsenal.cjs
 PASS weapon change, cooling and thermal shock
+tests/browser/artwork.cjs
+PASS 96 decoded, visually distinct SVGs
 tests/bio-combat-test.cjs
 PASS all 2160 generated combat profiles, CTB, independent contributions and deterministic enemy action/MP exhaustion
 tests/bio-master-test.cjs
@@ -9,6 +13,9 @@ PASS Chromium mobile viewport: B3 metal corrosion/fire resistance, information p
 tests/browser/camp.cjs
 PASS camp, field preparation, trap, ice and retreat
 tests/campaign.cjs
+PASS research required for all 65 nodes
+PASS full bag, cancel swap, protected spare retained, new weapon equipped in spare slot
+PASS output tiers, partial freeze, evaporation, MP rounding, battle forecast and one practice per cast
 PASS corrosion and hammer
 PASS immunity costs no MP or turn, counter-spells, forecast, research and return cost
 PASS six alternate routes to stairs
@@ -19,8 +26,8 @@ PASS save and resume before trap, consume once, refreeze and retreat
 1 1 70 iron coat
 2 1 70 iron coat
 3 1 70 iron coat
-4 1 70 longsword coat
-5 2 78 longsword mail
+4 1 54 longsword coat
+5 2 52 longsword mail
 6 4 94 longsword mail
 7 4 94 silver mail
 8 4 94 silver pilgrim
@@ -33,9 +40,9 @@ PASS save and resume before trap, consume once, refreeze and retreat
 15 7 106 seamblade woven
 16 8 126 seamblade woven
 17 8 126 seamblade tracecoat
-18 9 116 bitblade tracecoat
-19 9 98 bitblade tracecoat
-20 10 96 rift runeplate
+18 9 108 bitblade tracecoat
+19 9 90 bitblade tracecoat
+20 10 92 rift runeplate
 21 11 98 rift runeplate
 22 11 98 rift runeplate
 23 12 103 rift voidmail
@@ -112,9 +119,67 @@ PASS P20 barrier
 tests/floor-plane-test.cjs
 PASS floor projection: 180 round trips, four raster views, six material mappings
 tests/browser/forecast.cjs
-PASS B16 magic preview, 3 immunity locks, XP and actual damage 61
+PASS B16 magic preview, 3 immunity locks, XP and actual damage 77
+tests/forge-test.cjs
+PASS old pack migration, all forge levels, same identity, protected salvage, buyback, oldest eviction, duplicate rejection
+tests/browser/forge.cjs
+PASS real UI forge, reforge, salvage, sell/reload/buyback and max power forecast
 tests/monster-visual-test.cjs
 PASS all 2160 visual combinations, 18 legacy mappings, 6 shape masks + 54 cached material bodies, state overlays
+tests/no-research.cjs
+PASS research required for all 65 nodes
+PASS full bag, cancel swap, protected spare retained, new weapon equipped in spare slot
+PASS output tiers, partial freeze, evaporation, MP rounding, battle forecast and one practice per cast
+PASS corrosion and hammer
+PASS immunity costs no MP or turn, counter-spells, forecast, research and return cost
+PASS six alternate routes to stairs
+PASS wait labels, capped recovery, guard break and remaining HP limit
+PASS all terrain transitions, thermal shock, nine signature strikes and boss armor
+PASS six armories, zero MP tool routes, loot and reload
+PASS save and resume before trap, consume once, refreeze and retreat
+1 1 70 iron coat
+2 1 70 iron coat
+3 1 70 iron coat
+4 1 53 longsword coat
+5 2 59 longsword mail
+6 4 94 longsword mail
+7 4 94 silver mail
+8 4 94 silver pilgrim
+9 4 94 silver pilgrim
+10 4 94 wardblade pilgrim
+11 6 110 wardblade pilgrim
+12 6 110 rift pilgrim
+13 6 109 rift woven
+14 6 110 rift woven
+15 7 118 seamblade woven
+16 8 126 seamblade woven
+17 8 126 seamblade tracecoat
+18 9 134 bitblade tracecoat
+19 9 124 bitblade tracecoat
+20 10 142 rift runeplate
+21 11 110 rift runeplate
+22 11 110 rift runeplate
+23 12 103 rift voidmail
+24 12 103 rift voidmail
+25 12 103 rift voidmail
+26 14 114 rift voidmail
+27 14 114 rift voidmail
+28 14 114 rift rootmail
+29 14 114 rift rootmail
+30 14 114 rift rootmail
+PASS no research points spent during all 30 floors and both endings
+PASS final floor reload, second ending, new cycle
+PASS extract, implant, mutation drop
+PASS stagger and follow-up
+PASS wing dive, locked intent, brace and desperation
+PASS gallery 1 030003311111100333
+PASS gallery 2 3001100331122332211110000003322330033
+PASS gallery 3 30033000022221110010011333
+PASS gallery 4 3330022111100001133003333111111
+PASS gallery 5 1110000332233000013223300111111
+PASS gallery 6 10011000022333111223333330000
+PASS cover, order limit, bash, healing, resupply, retreat persistence
+PASS 30 floors, saves, repair ending, new cycle
 tests/obstacle-contact-test.cjs
 PASS seven asset contact anchors, 90 projection cases
 tests/browser/party.cjs
@@ -124,10 +189,12 @@ PASS lab rules, state isolation, unknown/null, cooling, electricity, time, repai
 PASS v4.7 initial conditions, pool freezing, combustion heat, water flow, acceleration, immutable history, 19 operations
 tests/physical-master-test.cjs
 PASS master definitions, all 18 enemies, 28 gear, 21 obstacles, transitions, unknown/null/zero, immutability, spell references
+tests/browser/research-save.cjs
+PASS cancel reset, full refund, single ticket spend, retained mastery after relearning, persistence
 tests/shared-reactions-test.cjs
 PASS shared physical criteria, terrain conversion, creature damage, phases, resistance, power-stop, CTB status and null/unknown
 tests/skill-tree-test.cjs
-PASS 56 nodes, valid prerequisites, locked/available/learned, all reachable
+PASS 65 nodes, valid prerequisites, locked/available/learned, all reachable
 tests/browser/spell-names.cjs
 PASS RC8 save load and re-save { x: 2, y: 7, dir: 1 }
 PASS spell names, old search aliases, library, research and battle buttons at 320 / 390 / 430
@@ -144,7 +211,13 @@ PASS CTB logical pulses, no damage during real-time input wait or magic menu, po
 PASS composite battle display, original art toggle, unchanged HP and identity
 PASS B3 integrated menu: paired neutral comparison, custom classification, clock effects, reset, navigation and enemy shadow removal
 PASS world time: stationary corrosion, live menu, redraw, reset, acceleration, traversal, poison DOT, background pause and combat input wait (mock DOM/canvas)
+tests/browser/storage.cjs
+PASS duplicate purchase, naming, locked sale/discard, vault, save/reload, confirmation, collection and mobile/desktop widths
 tests/browser/tactics.cjs
 PASS mobile targeting, armor corrosion, field spell and hammer signature
 tests/world-clock-test.cjs
 PASS fixed time steps, catch-up, background pause, reset, clock format
+
+Additional migration check with pre-forge RC9 (725b523) save
+PASS RC9 save load and re-save { x: 4, y: 6, dir: 0 }
+PASS spell names, old search aliases, library, research and battle buttons at 320 / 390 / 430

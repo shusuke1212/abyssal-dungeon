@@ -26,7 +26,7 @@ global.matchMedia=()=>({matches:true});global.requestAnimationFrame=()=>1;
 global.Image=class{constructor(){this.complete=true;this.naturalWidth=640;}};
 global.localStorage={getItem:()=>null};
 global.DungeonSound={play:noop,wake:noop};global.MagicVFX={clear:noop,play:async()=>{},finish:async()=>{}};
-for(const file of ['physical-master','chapter','environment','digital','skill-tree','floor-plane','obstacle-art','bio-master','bio-combat','bio-lab','monster-shadow','monster-visual','world-clock','ctb'])require('../js/'+file+'.js');
+for(const file of ['physical-master','chapter','arsenal','environment','digital','skill-tree','floor-plane','obstacle-art','bio-master','bio-combat','bio-lab','monster-shadow','monster-visual','world-clock','ctb'])require('../js/'+file+'.js');
 const find=(root,pred)=>pred(root)?root:root.children.map(e=>find(e,pred)).find(Boolean);
 const click=(parent,name)=>{const b=find(get(parent),e=>e.tag==='button'&&e._text===name);assert.ok(b,name);return b.click();};
 const command=n=>click('commands',n);
@@ -37,7 +37,7 @@ const storage=new Map();
 global.localStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)};
 global.setTimeout=(fn,t)=>{now+=t;fn()};
 const code=fs.readFileSync(require.resolve('../js/game.js'),'utf8');
-eval(code.replace('function drawFoeGraphic(){','function drawFoeGraphic(){return;').replace('  title();\n  setInterval','  window.test={get run(){return run},get foe(){return enemy},act,enemyAction,takeShard,waitLabel,attackPower,researchLeft,returnCost,damageFor,fields,signature,plan,balconies,patterns,beginBattle,move,enter,inspect,encode,decode,resumeGame,saveGame,finish,clock};title();\n  setInterval'));
+eval(code.replace('function drawFoeGraphic(){','function drawFoeGraphic(){return;').replace('  title();\n  setInterval','  window.test={get run(){return run},get foe(){return enemy},act,heavyTurn,enemyAction,takeShard,waitLabel,attackPower,applyOutput,outputAllowed,scaledCost,reactionDamage,collect,receive,tickets,treeAllows,researchLeft,returnCost,damageFor,fields,signature,plan,balconies,patterns,beginBattle,move,enter,inspect,encode,decode,resumeGame,saveGame,finish,clock};title();\n  setInterval'));
 const G=global.test,D=Dungeon;
 const first=()=>get('dialogButtons').children[0].click();
 const dirs=[[0,-1],[1,0],[0,1],[-1,0]];
@@ -68,18 +68,74 @@ async function walk(k){
    else if(e.art==='keeper'&&r.hp>Math.ceil((70+8*(r.level-1))*.08))action='cut';
    else if(r.floor>=20&&r.hp<65&&r.shards)action='shard';
    else if(e.art==='keeper'&&r.hp>Math.floor((70+8*(r.level-1))/2))action='guard';
-   else if(e.glitch)action='replace';
-   else if(e.boss&&r.mp>=4&&r.floor<20)action='magic';
+   else if(e.glitch)action=r.learnedSpells.has('replace')?'replace':e.opening||r.weapon==='rift'?'sword':'guard';
+   else if(r.learnedSpells.has("weather")&&r.floor===2&&e.field==="rock"){await G.act("terrain","weather");continue;}
+   else if(r.learnedSpells.has("fire")&&e.boss&&r.mp>=4&&r.floor<20)action='magic';
    else if(r.floor>=20&&r.hp>25)action='cut';
    else if(r.hp<40&&r.tonics&&r.floor<20)action='tonic';
-   else if(r.hp<44&&r.mp>=5&&r.floor<20)action='heal';
+   else if(r.learnedSpells.has('heal')&&r.hp<44&&r.mp>=5&&r.floor<20)action='heal';
+   if(process.env.SWORD_ONLY){
+    assert.equal(r.learnedSpells.size,0);
+    if(e.boss&&r.floor===14&&G.heavyTurn()&&!e.opening)action="guard";
+    if(e.art==="golem"&&e.turn%3!==2&&!e.opening&&action==="sword")action="guard";
+    if(action==="sword"&&e.limit&&!e.opening&&r.weapon!=="rift"&&e.hp>G.damageFor("sword")){await G.act("sword","split");continue;}
+   }
    await G.act(action);
   }
  }
 }
 (async()=>{
  get('start').click();
+ assert.equal(SkillTree.nodes.length,65);
+ for(const {id} of SkillTree.nodes)assert.equal(G.treeAllows(id),false,id);
+ assert.ok(!G.treeAllows("ice")&&G.treeAllows("return"));
+ SkillTree.learnAll(G.run.learnedSpells);
+ for(const {id} of SkillTree.nodes)assert.equal(G.treeAllows(id),true,id);
+ G.run.learnedSpells.clear();
+ console.log("PASS research required for all 65 nodes");
+ const a=G.run.pack;
+ assert.equal(G.tickets(),0);
+ for(const n of [4,9,14])G.run.progress[n].defeated.add("7,2");
+ assert.equal(G.tickets(),3);
+ for(const n of [4,9,14])G.run.progress[n].defeated.clear();
+ get("start").click();
+ G.enter(0,"");
+ const pack=G.run.pack;
+ while(Arsenal.free(pack,"bag"))G.receive("iron");
+ const extra=G.receive("sickle");assert.equal(extra,null);
+ const protectedItem=pack.items[1];protectedItem.locked=true;
+ const spare=pack.items[2];
+ G.collect();
+ assert.ok(!get("dialogButtons").textContent.includes("#"+protectedItem.uid+"Lv."));
+ const choose=()=>click("dialogButtons",Chapter.gear[spare.id].name+" #"+spare.uid);
+ choose();click("dialogButtons","やめる");
+ assert.ok(pack.items.includes(spare));
+ choose();click("dialogButtons","交換する");
+ assert.ok(pack.items.includes(protectedItem)&&!pack.items.includes(spare));
+ assert.ok(pack.items.some(o=>o.id==="sickle"&&o.place==="hand"));
+ assert.equal(G.run.progress[0].left.length,0);
+ G.decode(G.encode());
+ console.log("PASS full bag, cancel swap, protected spare retained, new weapon equipped in spare slot");
+ get("start").click();
+ const pool=Environment.create("P01");
+ const wet=Environment.create("P01");
+ G.run.learnedSpells.add("cool");
+ for(const [uses,available] of [[0,[2]],[5,[1,2]],[15,[1,2,3]],[35,[0,1,2,3]],[70,[0,1,2,3,4]]]){
+   G.run.pack.practice.cool=uses;
+   assert.deepEqual([0,1,2,3,4].filter(k=>!!G.outputAllowed("cool",k)),available);
+ }
+ G.applyOutput(pool,"cool",{},1);assert.equal(pool.kind,"water");
+ G.applyOutput(pool,"cool",{},1);assert.equal(pool.kind,"ice");
+ G.applyOutput(wet,"heat",{},4);assert.equal(wet.kind,"vapor");
+ assert.deepEqual([0,1,2,3,4].map(k=>G.scaledCost(4,k)),[2,3,4,6,9]);
+ G.enter(0,"");await G.beginBattle("beast",1);
+ const hit=G.reactionDamage("cool",4), prior=G.foe.hp;
+ await G.act("cool","sword",4);assert.equal(G.foe.hp,prior-hit);assert.equal(G.run.mp,7);
+ assert.equal(G.run.pack.practice.cool,71);
+ console.log("PASS output tiers, partial freeze, evaporation, MP rounding, battle forecast and one practice per cast");
+ get("start").click();
  // RC4-shaped save with neither armory fixtures nor starter weapons.
+ delete G.run.pack;
  for(const id of ["knife","hatchet","hammer"])G.run.loot.delete(id);
  for(const progress of G.run.progress){
    delete progress.environment["1,8"];delete progress.environment["7,8"];
@@ -110,6 +166,11 @@ async function walk(k){
  G.run.weapon="hammer";
  await G.beginBattle("goblin",1);
  const base=G.damageFor("sword");
+ const beforeLock=[G.foe.hp,G.run.mp,G.foe.turn];
+ for(const id of ["corrode","magic","poison","barrier"])await G.act(id);
+ assert.deepEqual([G.foe.hp,G.run.mp,G.foe.turn],beforeLock);
+ assert.ok(!G.foe.brittle);
+ for(const id of ["heat","water","corrode"])assert.ok(SkillTree.learn(id,G.run.learnedSpells));
  await G.act("corrode");
  assert.ok(G.foe.brittle&&G.damageFor("sword")>base*1.7);
  await G.act("sword","swift");assert.ok(!G.foe?.brittle);
@@ -120,12 +181,16 @@ async function walk(k){
  for(const [field,rows] of Object.entries(G.fields)){
    for(const [id,next] of rows){
      await begin();G.foe.field=field;
+     if(SkillTree.byId[id]){
+       await G.act("terrain",id);assert.equal(G.foe.field,field);assert.equal(G.run.mp,16);
+       G.run.learnedSpells.add(id);
+     }
      await G.act("terrain",id);
      assert.equal(G.foe.field,next,field+"/"+id);
      assert.equal(G.run.mp,16-(id==="sword"?0:Environment.spells[id][1]));
    }
  }
- await begin();G.foe.field="water";
+ await begin();G.foe.field="water";G.run.learnedSpells=new Set(["heat","cool"]);
  await G.act("terrain","cool");assert.ok(G.foe.chilled);
  const preHeat=G.foe.hp;
  await G.act("terrain","heat");
@@ -133,8 +198,9 @@ async function walk(k){
  for(const [id,counter] of [["bugling","unweave"],["wraith","scatter"]]){
    get("startFourth").click();await G.beginBattle(id,1);
    const mp=G.run.mp,hp=G.foe.hp;
+   G.run.learnedSpells.add(counter);for(const key of ["fire","ice","thunder"])G.run.learnedSpells.add(key);
    for(const kind of ["magic","ice","thunder"])await G.act(kind);
-   assert.equal(G.run.mp,mp);assert.equal(G.foe.hp,hp);assert.equal(G.foe.turn,0);
+   assert.deepEqual(G.run.pack.practice,{});assert.equal(G.run.mp,mp);assert.equal(G.foe.hp,hp);assert.equal(G.foe.turn,0);
    const dmg=G.attackPower(counter);await G.act(counter);
    assert.equal(G.foe.hp,hp-dmg);assert.ok(dmg>0);
  }
@@ -143,8 +209,11 @@ async function walk(k){
  G.run.learnedSpells.add("discharge");assert.equal(G.attackPower("thunder"),Math.ceil(lightning*1.25));
  G.run.learnedSpells.clear();
  const forecast=G.attackPower("fire");assert.equal(forecast,9);
- assert.equal(G.researchLeft(),2);G.run.learnedSpells.add("fire");assert.equal(G.researchLeft(),1);
+ assert.equal(G.researchLeft(),3);G.run.learnedSpells.add("heat");G.run.learnedSpells.add("fire");assert.equal(G.researchLeft(),1);
  await G.act("magic");assert.equal(G.foe.hp,30-Math.ceil(forecast*1.25));
+ assert.equal(G.run.pack.practice.fire,1);
+ G.run.pack.practice.fire=70;
+ assert.equal(G.attackPower("fire"),Math.ceil(forecast*1.25*1.2));
  assert.equal(G.returnCost(),4);G.run.progress[0].returns=4;assert.equal(G.returnCost(),10);
  console.log("PASS immunity costs no MP or turn, counter-spells, forecast, research and return cost");
  for(let n=3;n<30;n+=5){
@@ -189,15 +258,17 @@ async function walk(k){
    await begin();G.run.weapon=id;G.foe.aim=1;
    names.add(G.signature().name);
    await G.act("sword","special");
-   assert.equal(G.foe.parts[1].hp,id==="pick"?0:2,id);
+   assert.equal(G.foe.parts[1].hp,["pick","crossbow"].includes(item.family)?0:2,id);
  }
  assert.equal(names.size,9);
  console.log("PASS all terrain transitions, thermal shock, nine signature strikes and boss armor");
  console.log("PASS six armories, zero MP tool routes, loot and reload");
  get("start").click();G.enter(0,"",{x:1,y:5,dir:1});
+ G.run.learnedSpells=new Set(["water","cool","genWater"]);
  command("仕込み");first();
  click("dialogButtons","水生成 → 水たまり");click("dialogButtons","準備を終える");
  G.resumeGame(G.encode());
+ assert.ok(G.treeAllows("genWater")&&!G.treeAllows("fire"));
  assert.deepEqual(G.run.progress[0].sites["2,5"],{trap:"snare",field:"water"});
  assert.equal(G.run.kit.snare,0);
  await G.move(1);
@@ -206,12 +277,15 @@ async function walk(k){
  await G.act("terrain","cool");await G.act("flee");
  G.resumeGame(G.encode());await G.move(1);
  assert.equal(G.foe.field,"ice");assert.ok(!G.foe.skip);
+ assert.equal(G.run.pack.practice.genWater,1);
+ assert.equal(G.run.pack.practice.cool,1);
  console.log("PASS save and resume before trap, consume once, refreeze and retreat");
  get('start').click();
  for(let i=0;i<5;i++)await G.move(1);
  first();
  for(let n=0;n<30;n++){
   const r=G.run,f=Chapter.floors[n];
+  if(!process.env.SWORD_ONLY)for(const id of "heat fire weather analyze normalize priority overclock breakLoop reveal deleteClone spoof replace purify resistPoison antidote dry harden detect repair heal".split(" ")){if(!G.researchLeft())break;if(!r.learnedSpells.has(id))assert.ok(SkillTree.learn(id,r.learnedSpells),id);}
   console.log(n+1,r.level,r.hp,r.weapon,r.armor);
   assert.equal(r.floor,n);
   advance(1250);G.saveGame();const raw=storage.get("abyss.campaign.1");assert.ok(raw);
@@ -240,8 +314,9 @@ async function walk(k){
  click("dialogButtons","門を壊す");
  assert.equal(get('dialogTitle').textContent,'三人目の足音');
  first();assert.equal(G.run.deepest,0);
+ if(process.env.SWORD_ONLY)console.log("PASS no research points spent during all 30 floors and both endings");
  console.log("PASS final floor reload, second ending, new cycle");
- get("startThird").click();await G.beginBattle("errbat",1);assert.ok(G.foe.glitch);await G.act("replace");assert.equal(G.run.bugs,1);assert.equal(G.foe.glitch,false);await G.act("inject");assert.ok(G.foe.mutated);assert.equal(G.run.bugs,0);await G.act("replace");for(let i=0;i<12&&G.foe;i++)await G.act("sword");assert.equal(G.run.shards,2);console.log("PASS extract, implant, mutation drop");
+ get("startThird").click();await G.beginBattle("errbat",1);assert.ok(G.foe.glitch);await G.act("replace");assert.ok(G.foe.glitch);G.run.learnedSpells.add("replace");G.run.learnedSpells.add("inject");await G.act("replace");assert.equal(G.run.bugs,1);assert.equal(G.foe.glitch,false);await G.act("inject");assert.ok(G.foe.mutated);assert.equal(G.run.bugs,0);await G.act("replace");for(let i=0;i<12&&G.foe;i++)await G.act("sword");assert.equal(G.run.shards,2);console.log("PASS extract, implant, mutation drop");
  get("startDeep").click();await G.beginBattle("beast",1);await G.act("sword","split");assert.equal(G.foe.balance,3);await G.act("sword","split");assert.ok(G.foe.opening);const before=G.foe.hp;await G.act("sword");assert.equal(before-G.foe.hp,Math.ceil(23*1.6));assert.equal(G.foe.opening,false);console.log("PASS stagger and follow-up");
  get("startThird").click();await G.beginBattle("errbat",1);
  assert.equal(G.plan().kind,"dive");

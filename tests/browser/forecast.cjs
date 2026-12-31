@@ -13,6 +13,7 @@ try{browser=await chromium.launch({headless:true,executablePath:process.env.CHRO
  const click=label=>page.getByRole("button",{name:new RegExp("^"+label)}).first().click();
  page.setDefaultTimeout(7000);
  await page.locator("#extras summary").click();await page.locator("#startFourth").click();
+ await click("魔法研究");for(const n of ["解析","正規化","解紋の糸"]){await page.locator(".graph-node").filter({hasText:new RegExp("^"+n+"T")}).click();await click("研究する");}await page.locator("#dialogButtons button").last().click();
  await click("進む");await click("進む");await click("右を向く");await click("進む");
  const turn=()=>page.waitForFunction(()=>document.querySelector("#objective").textContent.includes("あなたの手番"));
  await turn();

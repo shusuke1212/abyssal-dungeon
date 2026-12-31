@@ -32,7 +32,7 @@ try{browser=await chromium.launch({headless:true,executablePath:process.env.CHRO
    }
  };
  await page.locator("#start").click();
- await click("魔法研究");await check(".graph-node");assert.equal(await page.locator(".graph-node").count(),56);
+ await click("魔法研究");await check(".graph-node");assert.equal(await page.locator(".graph-node").count(),65);
  await page.locator("#dialogButtons button").last().click();
  await click("野営広場");await click("書庫");await check("#dialogButtons button");
  const book=await page.locator("#dialogButtons").innerText();
