@@ -12,9 +12,9 @@ try{browser=await chromium.launch({headless:true,executablePath:process.env.CHRO
  const errors=[];page.on("pageerror",e=>errors.push(e.message));
  const base="http://127.0.0.1:"+server.address().port+"/index.html";
  await page.goto(base);
- const click=label=>page.getByRole('button',{name:new RegExp('^'+label)}).first().click();
+ const click=async label=>(await page.locator('#modal').isVisible()?page.locator('#modal'):page).getByRole('button',{name:new RegExp('^'+label)}).first().click();
  page.setDefaultTimeout(18000);
- await page.locator("#start").click();await click("荷物");await click("冒険を保存");
+ await page.locator("#start").click();await click("システム");await click("冒険を保存");
  await page.evaluate(()=>{
    const key="abyss.campaign.1",save=JSON.parse(localStorage.getItem(key)),d=JSON.parse(save.data);
    d.run.pack.gold=500;d.run.pack.stock={鉄:3,鋼:6};
@@ -24,15 +24,15 @@ try{browser=await chromium.launch({headless:true,executablePath:process.env.CHRO
    save.check=h;localStorage.setItem(key,JSON.stringify(save));
  });
  await page.reload();await click("続きから");await click("手動保存");
- await click("野営広場");await click("鍛冶");await click("鉄の剣");
+ await click("鍛冶");await click("鉄の剣");
  await page.locator(".weapon-art").evaluate(img=>img.decode());
  await page.screenshot({path:"/tmp/forge95.png"});
  await click("強化 ＋1");await click("強化する");await click("打ち直し.*鋼の剣");await click("打ち直す");
  assert.match(await page.locator("#dialogTitle").innerText(),/鋼の剣 ＋1 #1/);
  await click("戻る");await click("灯守の短剣");await click("分解");await click("分解する");
  await click("戻る");await click("商人");await click("売却する");await click("樵の手斧");
- await click("売却");await click("売却する");await click("閉じる");await click("荷物");await click("冒険を保存");
- await page.reload();await click("続きから");await click("手動保存");await click("野営広場");await click("商人");await click("買い戻し");
+ await click("売却");await click("売却する");await click("閉じる");await click("システム");await click("冒険を保存");
+ await page.reload();await click("続きから");await click("手動保存");await click("商人");await click("買い戻し");
  await click("樵の手斧");assert.match(await page.locator("#dialogText").innerText(),/490 G/);
  await click("戻る");await click("戻る");await click("石門へ");await click("探索へ進む");
  await click("進む");await click("進む");await click("右を向く");await click("進む");

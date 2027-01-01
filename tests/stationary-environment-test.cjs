@@ -64,7 +64,7 @@ const cast=n=>{command('魔法');const search=find(get('dialogFields'),e=>e.tag=
  document.hidden=true;listeners.visibilitychange();const paused=hp();advance(60000);assert.equal(hp(),paused);
  document.hidden=false;listeners.visibilitychange();advance(1000);assert.equal(hp(),paused-3);
  // Clock advances when combat awaits input, but the combat turn is unchanged.
- get('start').click();await command('進む');command('右を向く');command('調べる');
+ get('start').click();command('野営地を歩く');await command('進む');command('右を向く');command('調べる');
  assert.match(get('objective').textContent,/ターン 1/);
  advance(3000);assert.match(get('worldTime').textContent,/00:00:03/);assert.match(get('objective').textContent,/ターン 1/);
  await command('退く');command('左を向く');for(let i=0;i<4;i++)await command('進む');

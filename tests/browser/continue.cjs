@@ -14,12 +14,12 @@ try{browser=await chromium.launch({headless:true,executablePath:process.env.CHRO
   await page.goto('http://127.0.0.1:'+server.address().port+'/index.html');
   const click=label=>page.getByRole("button",{name:new RegExp("^"+label)}).first().click();
   await page.locator("#start").click();
-  for(let i=0;i<5;i++)await click("進む");
+  await click("野営地を歩く");for(let i=0;i<5;i++)await click("進む");
   await click("探索へ進む");
   await click("右を向く");await click("進む");
   const pose=await page.evaluate(()=>Dungeon.position());
   assert.equal(pose.dir,1);
-  await click("荷物");await click("冒険を保存");
+  await click("システム");await click("冒険を保存");
   await page.reload();await page.locator("#continueGame").click();await click("手動保存");
   assert.deepEqual(await page.evaluate(()=>Dungeon.position()),pose);
   assert.equal(await page.locator('#opening').isVisible(),false);

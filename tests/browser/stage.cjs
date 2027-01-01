@@ -17,9 +17,9 @@ try{browser=await chromium.launch({headless:true,executablePath:process.env.CHRO
  await page.goto("http://127.0.0.1:"+server.address().port+"/index.html");
  const click=label=>page.getByRole("button",{name:new RegExp("^"+label)}).first().click();
  await page.locator("#start").click();
- await click("魔法研究");
+ await click("魔法研究");await click("全系統");
  for(const name of ["加熱","ファイアアロー"]){
-   await page.locator(".graph-node").filter({hasText:new RegExp("^"+name+"T")}).click();
+   await page.locator(".graph-node").filter({hasText:new RegExp("^"+name+"第")}).click();
    await click("研究する");
  }
  await page.locator("#dialogButtons button").last().click();
@@ -27,12 +27,12 @@ try{browser=await chromium.launch({headless:true,executablePath:process.env.CHRO
  await page.locator("#sound").click();
  assert.ok(await page.evaluate(()=>tracks[0].paused));
  await page.locator("#sound").click();
- await click("荷物");
+ await click("装備");
  await page.waitForFunction(()=>Array.from(document.querySelectorAll("#loadout img")).filter(i=>i.naturalWidth).length===5);
  if(process.env.SHOTS)await page.screenshot({path:"/tmp/kit.png"});
  await click("閉じる");
  const step=async name=>{await click(name);await page.waitForFunction(()=>Dungeon.ready());};
- for(let i=0;i<5;i++)await step("進む");
+ await click("野営地を歩く");for(let i=0;i<5;i++)await step("進む");
  await click("探索へ進む");
  if(process.env.SHOTS)await page.screenshot({path:"/tmp/gallery.png"});
  await step("進む");await step("進む");await step("右を向く");await step("進む");

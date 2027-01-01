@@ -15,7 +15,7 @@ try{browser=await chromium.launch({headless:true,executablePath:process.env.CHRO
  const click=label=>page.getByRole('button',{name:new RegExp('^'+label)}).first().click();
  await page.locator("#start").click();
  assert.equal(await page.innerText("#riskValue"),"0%");assert.equal(await page.innerText("#xpValue"),"0 / 28");
- await click("荷物");await click("冒険を保存");
+ await click("システム");await click("冒険を保存");
  await page.evaluate(()=>{
    const k="abyss.campaign.1",s=JSON.parse(localStorage.getItem(k)),d=JSON.parse(s.data);
    d.phase="explore";d.pose={x:1,y:5,dir:1};
@@ -34,8 +34,8 @@ try{browser=await chromium.launch({headless:true,executablePath:process.env.CHRO
  await page.locator(".magic-choice").filter({hasText:"インプラント"}).click();
  await page.waitForFunction(()=>document.querySelector("#spellStatus").textContent.includes("危険度"));
  await page.screenshot({path:"/tmp/mutcombat.png"});
- await click("退く");await click("仕込み");await click("落石を仕込む");await click("準備を終える");
- await click("荷物");await click("冒険を保存");await page.reload();await click("続きから");await click("手動保存");
+ await click("退く");await click("罠を仕込む");await click("落石を仕込む");await click("準備を終える");
+ await click("システム");await click("冒険を保存");await page.reload();await click("続きから");await click("手動保存");
  await page.waitForFunction(()=>Dungeon.ready());await page.screenshot({path:"/tmp/mutmap.png"});
  await click("進む");await page.waitForFunction(()=>document.querySelector("#spellStatus").textContent.includes("再生停止中"));
  await click("退く");assert.deepEqual(errors,[]);console.log("PASS mobile implant, retreat, trap, manual save, reload, suppression");

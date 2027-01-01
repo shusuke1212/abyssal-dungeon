@@ -18,7 +18,7 @@ try{browser=await chromium.launch({headless:true,executablePath:process.env.CHRO
    await page.evaluate(s=>localStorage.setItem("abyss.campaign.1",s),raw);
    await page.reload();await click("続きから");await click("手動保存");
    assert.deepEqual(await page.evaluate(()=>Dungeon.position()),state.pose);
-   await click("荷物");await click("冒険を保存");
+   await click("システム");await click("冒険を保存");
    const next=await page.evaluate(()=>JSON.parse(JSON.parse(localStorage.getItem("abyss.campaign.1")).data));
    for(const key of ["hp","mp","weapon","armor","level","xp","floor","loot","learnedSpells"])assert.deepEqual(next.run[key],state.run[key]);
    console.log("PASS RC8 save load and re-save",state.pose);
@@ -32,13 +32,13 @@ try{browser=await chromium.launch({headless:true,executablePath:process.env.CHRO
    }
  };
  await page.locator("#start").click();
- await click("魔法研究");await check(".graph-node");assert.equal(await page.locator(".graph-node").count(),65);
+ await click("魔法研究");await click("全系統");await check(".graph-node");assert.equal(await page.locator(".graph-node").count(),65);
  await page.locator("#dialogButtons button").last().click();
- await click("野営広場");await click("書庫");await check("#dialogButtons button");
+ await click("魔法研究");await click("全系統");await click("魔導書");await check("#dialogButtons button");
  const book=await page.locator("#dialogButtons").innerText();
  for(const n of ["ファイアアロー","アイスニードル","サンダーボルト","ヒール","パワーアップ","パワーダウン","バリア","ポイズン","キュアポイズン","ポイズンガード","ヘイスト","スロウ","リターン","裂帛の風","解紋の糸"])assert.ok(book.includes(n),n);
  await page.locator("#dialogButtons button").last().click();
- await click("野営広場");await click("石門へ");await click("探索へ進む");
+ await click("石門へ");await click("探索へ進む");
  await click("進む");await click("進む");await click("右を向く");await click("進む");
  await page.waitForFunction(()=>document.querySelector("#objective").textContent.includes("あなたの手番"));
  await page.locator("#commands").getByRole("button",{name:/^魔法/}).click();

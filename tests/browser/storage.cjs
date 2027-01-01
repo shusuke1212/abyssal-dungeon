@@ -12,9 +12,9 @@ try{browser=await chromium.launch({headless:true,executablePath:process.env.CHRO
  const errors=[];page.on("pageerror",e=>errors.push(e.message));
  const base="http://127.0.0.1:"+server.address().port+"/index.html";
  await page.goto(base);
- const click=label=>page.getByRole('button',{name:new RegExp('^'+label)}).first().click();
+ const click=async label=>(await page.locator('#modal').isVisible()?page.locator('#modal'):page).getByRole('button',{name:new RegExp('^'+label)}).first().click();
  await page.locator("#start").click();
- await click("野営広場");await click("商人");await click("灯守の短剣");
+ await click("商人");await click("灯守の短剣");
  await click("売却する");
  const menu=page.locator("#dialogButtons");
  await click("鉄の剣");
@@ -25,15 +25,15 @@ try{browser=await chromium.launch({headless:true,executablePath:process.env.CHRO
  for(const label of ["廃棄","売却"])assert.ok(await menu.getByRole("button",{name:new RegExp("^"+label)}).isDisabled());
  await click("倉庫へ移す");await click("倉庫");
  assert.match(await menu.innerText(),/★ 相棒/);
- await click("閉じる");await click("荷物");await click("冒険を保存");
+ await click("閉じる");await click("システム");await click("冒険を保存");
  await page.reload();await click("続きから");await click("手動保存");
- await click("野営広場");await click("倉庫");
+ await click("倉庫");
  await click("★ 相棒");await click("★ 保護を解除");await click("売却");await click("やめる");
  await click("売却");await click("売却する");
  assert.doesNotMatch(await menu.innerText(),/相棒/);
- await click("閉じる");await click("野営広場");await click("武器図鑑");
+ await click("閉じる");await click("手帳");await click("武器図鑑");
  assert.match(await page.locator("#dialogText").innerText(),/4 \/ 96/);
- await click("閉じる");await click("荷物");await click("武器の管理");
+ await click("閉じる");await click("装備");await page.locator("#loadout figure").first().click();
  for(const width of [320,390,430,1024]){
    await page.setViewportSize({width,height:width===1024?768:844});
    assert.ok(await page.locator(".dialog").evaluate(el=>el.scrollWidth<=el.clientWidth+1));

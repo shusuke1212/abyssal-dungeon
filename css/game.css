@@ -201,3 +201,41 @@
 .output-control{display:flex;align-items:center;justify-content:space-between;gap:5px;margin:-3px 0 7px;padding:3px;background:#1a1614;border:1px solid #675337;border-radius:5px;color:#f5d7a1;font-size:13px}
 .dialog .output-control button{min-width:43px;min-height:39px;padding:5px;font-size:18px}
 .dialog[data-panel="SMITH"] small,.dialog[data-panel="FORGE"] small,.dialog[data-panel="RECLAIM"] small{font-size:13px;line-height:1.45}
+/* 1.1 */
+.bar{position:sticky;top:-1px;z-index:5;display:flex;align-items:center;justify-content:space-between;background:#241d18;gap:6px}
+.bar h2{font-size:19px}
+#dismiss{min-width:44px;font-size:23px;text-align:center;padding:0}
+#gear{background:#211f1d;color:#ebd3a8;min-height:36px}
+#foeBody.targetable{pointer-events:auto;cursor:pointer}
+#foe::after{pointer-events:none}
+#health{font:600 14px sans-serif;letter-spacing:0}
+.large-map{display:block;width:min(75%,260px);margin:10px auto;image-rendering:pixelated;background:#100e0b}
+#loadout [role=button]{cursor:pointer;border:1px solid #816944}
+.commands button,.dialog button,.dialog p,.deck-head b{font-size:14px}
+.large :is(.commands button,.dialog button,.dialog p,.deck-head b){font-size:16px}
+.large :is(.commands button,.dialog button) small{font-size:13px}
+.mast-actions{gap:4px}.mast-actions button{padding-inline:6px}
+#commands button{overflow-wrap:anywhere;padding:4px 2px}
+#commands button:nth-child(7) small{display:block;margin-left:0}
+#commands button:last-child:nth-child(3n+1){grid-column:1/-1}
+@media(max-width:540px){
+ .mast strong{font-size:13px}.mast small{font-size:9px;letter-spacing:.1em}
+ .mast-actions button{font-size:12px;padding-inline:4px}
+ #hint.shortcuts,.commands .key small{display:none}
+}
+@media(max-height:700px){
+ #commands button{min-height:36px;font-size:13px}
+ #commands button small{font-size:11px}
+ .deck{padding:4px 7px}.deck-head{margin-bottom:3px}
+}
+@media(min-width:900px) and (min-height:540px){
+ .game{width:min(100%,1190px);grid-template-columns:minmax(0,1fr) 390px;grid-template-rows:auto 1fr auto;background:#171310}
+ .mast{grid-column:1/-1}.viewport{grid-row:2/4;grid-column:1}
+ .resources{align-self:end}.deck{padding:16px}.commands button{min-height:62px}
+ .dialog{width:min(100%,540px)}
+}
+#dismiss[aria-label="前の画面へ"]{font-size:14px;min-width:52px}
+#hint:empty{display:none}
+#commands .full+button+button+button:last-child{grid-column:auto}
+#commands .full+button{grid-column:1}
+@media(max-height:650px){.game{grid-template-rows:auto minmax(115px,1fr) auto auto;overflow:auto}}

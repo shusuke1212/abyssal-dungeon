@@ -12,7 +12,7 @@ try{browser=await chromium.launch({headless:true,executablePath:process.env.CHRO
  await page.goto("http://127.0.0.1:"+server.address().port+"/index.html");
  const click=label=>page.getByRole("button",{name:new RegExp("^"+label)}).first().click();
  await page.locator("#start").click();
- for(let i=0;i<5;i++)await click("進む");
+ await click("野営地を歩く");for(let i=0;i<5;i++)await click("進む");
  await click("探索へ進む");
  if(process.env.SHOTS)await page.screenshot({path:"/tmp/hall.png"});
  await click("進む");await click("進む");await click("右を向く");await click("進む");
@@ -21,16 +21,16 @@ try{browser=await chromium.launch({headless:true,executablePath:process.env.CHRO
  if(process.env.SHOTS)await page.screenshot({path:"/tmp/foe.png"});
  assert.match(await page.locator("#foeName").innerText(),/グルド/);
  assert.match(await page.locator("#commands").innerText(),/待ち時間は標準/);
- await click("剣技");
+ await click("武器技");
  const labels=await page.locator("#dialogButtons").innerText();
  assert.match(labels,/敵の体勢を3削る/);
- assert.match(labels,/待ち時間は標準の半分/);
+ assert.match(await page.locator("#commands").innerText(),/持ち替え\s*待ち時間は標準の半分/);
  assert.doesNotMatch(labels,/負荷/);
  if(process.env.SHOTS)await page.screenshot({path:"/tmp/sword-jp.png"});
  await click("燕返し");
  await page.waitForFunction(()=>document.querySelector("#objective").textContent.includes("あなたの手番"));
  assert.match(await page.locator("#poise").innerText(),/◆◆◆◇/);
- await click("剣技");await click("鐘砕き");
+ await click("武器技");await click("鐘砕き");
  await page.waitForFunction(()=>document.querySelector("#objective").textContent.includes("あなたの手番")||document.querySelector("#foe").hidden);
  assert.deepEqual(errors,[]);console.log("PASS portrait, sword arts and posture");
  }finally{if(browser)await browser.close();server.close();}

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#100e0d">
 <title>魔法と剣の深層迷宮｜石門の迷宮</title>
-<link rel="stylesheet" href="css/game.css?v=rc953">
+<link rel="stylesheet" href="css/game.css?v=110">
 <script defer src="js/physical-master.js?v=0.3"></script>
 <script defer src="js/chapter.js?v=100"></script>
 <script defer src="js/arsenal.js?v=rc95"></script>
@@ -26,24 +26,23 @@
 <script defer src="js/ctb.js?v=0.3"></script>
 <script defer src="js/blade.js?v=rc95"></script>
 <script defer src="js/stage.js"></script>
-<script defer src="js/game.js?v=100"></script>
+<script defer src="js/game.js?v=110"></script>
 </head>
 <body>
 <main class="game">
-<header class="mast"><div><small>ABYSSAL DUNGEON</small><strong>魔法と剣の深層迷宮</strong></div><div class="mast-actions"><button id="skillTree" type="button">魔法研究</button><button id="dev" type="button" hidden>開発</button><button id="sound" type="button" aria-pressed="true">音あり</button></div></header>
+<header class="mast"><div><small>ABYSSAL DUNGEON</small><strong>魔法と剣の深層迷宮</strong></div><div class="mast-actions"><button id="skillTree" type="button">魔法研究</button><button id="system">システム</button><button id="dev" type="button" hidden>開発</button><button id="sound" type="button" aria-pressed="true">音あり</button></div></header>
 <section class="viewport" aria-label="迷宮">
 <canvas id="view" width="480" height="460" aria-hidden="true"></canvas>
 <div class="shade"></div>
 <div class="location"><div class="eyebrow" id="floor">B1F <span>／</span> THE VESTIBULE</div><b id="place">石門の回廊</b><small id="worldTime" class="world-time">経過 00:00:00</small></div>
 <div id="compass" class="compass" aria-label="方角">N</div>
 <canvas id="map" width="108" height="108" aria-label="探索済みの地図"></canvas>
-<div id="foe" class="foe" hidden><div id="foeBody" class="foe-body"><canvas id="foeGraphic" width="320" height="380" aria-hidden="true" hidden></canvas></div><div class="foe-caption"><b id="foeName"></b><div id="poise"></div><div class="meter"><i id="foeHp"></i></div></div></div>
+<div id="foe" class="foe" hidden><div id="foeBody" class="foe-body"><canvas id="foeGraphic" width="320" height="380" aria-hidden="true" hidden></canvas></div><div class="foe-caption"><b id="foeName"></b> <small id="health"></small><div id="poise"></div><div class="meter"><i id="foeHp"></i></div></div></div>
 <button type="button" id="foeArtToggle" class="foe-art-toggle" hidden>外見：合成</button>
 <canvas id="magicVfx" aria-hidden="true"></canvas>
 <canvas id="blade" aria-hidden="true" hidden></canvas>
 <canvas id="actionLayer" aria-hidden="true"></canvas>
 <div id="effect" class="effect" aria-hidden="true"></div>
-<button id="chapterLog" type="button" hidden></button>
 <div id="note" class="note" role="status"></div>
 </section>
 <section class="resources" aria-label="ステータス">
@@ -53,7 +52,7 @@
 <div><div class="stat"><b id="riskLabel">汚染</b><span id="riskValue"></span></div><div class="meter tainted"><i id="risk"></i></div></div>
 </section>
 <section class="deck">
-<div class="deck-head"><div><div class="eyebrow" id="mode">EXPLORATION</div><b id="objective"></b></div><span id="gear" class="gear">鉄の剣</span></div>
+<div class="deck-head"><div><div class="eyebrow" id="mode">EXPLORATION</div><b id="objective"></b></div><button id="gear" class="gear">鉄の剣</button></div>
 <div id="ctbOrder" class="ctb-order" hidden></div>
 <div class="commands" id="commands"></div>
 <div class="spell-status" id="spellStatus" role="status"></div>
@@ -61,7 +60,7 @@
 </section>
 <section class="opening" id="opening">
 <div class="opening-content">
-<div class="eyebrow">ABYSSAL DUNGEON <span>／</span> 1.0　CHAPTER I–VI</div>
+<div class="eyebrow">ABYSSAL DUNGEON <span>／</span> 1.1　CHAPTER I–VI</div>
 <h1>魔法と剣の<br>深層迷宮</h1>
 <div class="sub">石門の迷宮</div>
 <p>消えた二人を追い、地下三十階へ。<br>どうしても、もう一人の名前が思い出せない。</p>
@@ -79,7 +78,7 @@
 </div>
 </section>
 <section class="dialog-layer" id="modal" hidden><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle">
-<div class="eyebrow" id="dialogKicker"></div><h2 id="dialogTitle"></h2><p id="dialogText"></p>
+<div class="eyebrow" id="dialogKicker"></div><div class="bar"><h2 id="dialogTitle"></h2><button id="dismiss" aria-label="メニューを閉じる">×</button></div><p id="dialogText"></p>
 <div id="dialogFields"></div><div class="dialog-buttons" id="dialogButtons"></div>
 </div></section>
 </main>

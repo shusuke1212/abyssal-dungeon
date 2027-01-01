@@ -12,20 +12,20 @@ try{browser=await chromium.launch({headless:true,executablePath:process.env.CHRO
  await page.goto("http://127.0.0.1:"+server.address().port+"/index.html");
  const click=label=>page.getByRole("button",{name:new RegExp("^"+label)}).first().click();
  await page.locator("#start").click();
- await click("魔法研究");
+ await click("魔法研究");await click("全系統");
  for(const name of "冷却 加熱".split(" ")){
-   await page.locator(".graph-node").filter({hasText:new RegExp("^"+name+"T")}).click();
+   await page.locator(".graph-node").filter({hasText:new RegExp("^"+name+"第")}).click();
    await click("研究する");
  }
  await page.locator("#dialogButtons button").last().click();
- for(let i=0;i<5;i++)await click("進む");
+ await click("野営地を歩く");for(let i=0;i<5;i++)await click("進む");
  await click("探索へ進む");
  if(process.env.SHOTS)await page.screenshot({path:"/tmp/hall.png"});
  await click("進む");await click("進む");await click("右を向く");await click("進む");
  await page.waitForFunction(()=>document.querySelector("#objective").textContent.includes("あなたの手番"));
  await page.waitForTimeout(500);
  page.setDefaultTimeout(4500);
- await click("剣技");await click("持ち替え");
+ await click("持ち替え");
  await page.waitForTimeout(300);
  if(process.env.SHOTS)await page.screenshot({path:"/tmp/swap5.png"});
  await click("鐘楼の戦槌");

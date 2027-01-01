@@ -14,12 +14,12 @@ try{browser=await chromium.launch({headless:true,executablePath:process.env.CHRO
  await page.goto(base);
  const click=label=>page.getByRole('button',{name:new RegExp('^'+label)}).first().click();
  await page.locator("#start").click();
- await click("魔法研究");
+ await click("魔法研究");await click("全系統");
  for(const name of ["加熱","ファイアアロー"]){
-   await page.locator(".graph-node").filter({hasText:new RegExp("^"+name+"T")}).click();await click("研究する");
+   await page.locator(".graph-node").filter({hasText:new RegExp("^"+name+"第")}).click();await click("研究する");
  }
  await page.locator("#dialogButtons button").last().click();
- await click("荷物");await click("冒険を保存");
+ await click("システム");await click("冒険を保存");
  // Camp save with one boss defeated and an extensively used attack spell.
  await page.evaluate(()=>{
    const key="abyss.campaign.1",save=JSON.parse(localStorage.getItem(key)),data=JSON.parse(save.data);
@@ -29,17 +29,17 @@ try{browser=await chromium.launch({headless:true,executablePath:process.env.CHRO
    save.check=h;localStorage.setItem(key,JSON.stringify(save));
  });
  await page.reload();await click("続きから");await click("手動保存");
- await click("魔法研究");await click("研究点を振り直す");await click("やめる");
+ await click("魔法研究");await click("全系統");await click("研究点を振り直す");await click("やめる");
  assert.match(await page.locator("#dialogText").innerText(),/習得 2/);
  await click("研究点を振り直す");await click("振り直す");
  assert.match(await page.locator("#dialogText").innerText(),/研究点 12 .*習得 0/);
  for(const name of ["加熱","ファイアアロー"]){
-   await page.locator(".graph-node").filter({hasText:new RegExp("^"+name+"T")}).click();await click("研究する");
+   await page.locator(".graph-node").filter({hasText:new RegExp("^"+name+"第")}).click();await click("研究する");
  }
  assert.match(await page.locator(".research-detail").innerText(),/Lv.5・70回/);
  assert.ok(await page.getByRole("button",{name:/研究点を振り直す/}).isDisabled());
  await page.locator("#dialogButtons button").last().click();
- await click("荷物");await click("冒険を保存");
+ await click("システム");await click("冒険を保存");
  const pack=await page.evaluate(()=>JSON.parse(JSON.parse(localStorage.getItem("abyss.campaign.1")).data).run.pack);
  assert.equal(pack.spent,1);assert.equal(pack.practice.fire,70);
  assert.deepEqual(errors,[]);

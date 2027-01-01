@@ -293,7 +293,7 @@ async function walk(k){
  console.log("PASS six armories, zero MP tool routes, loot and reload");
  get("start").click();G.enter(0,"",{x:1,y:5,dir:1});
  G.run.learnedSpells=new Set(["water","cool","genWater"]);
- command("仕込み");first();
+ command("罠を仕込む");first();
  click("dialogButtons","水生成 → 水たまり");click("dialogButtons","準備を終える");
  G.resumeGame(G.encode());
  assert.ok(G.treeAllows("genWater")&&!G.treeAllows("fire"));
@@ -457,11 +457,11 @@ async function walk(k){
  get("startThird").click();revisit();G.run.learnedSpells.add("inject");G.run.bugs=1;
  await G.move(1);Math.random=()=>.999;
  await G.act("inject");assert.equal(G.run.hp,0);assert.equal(site().mutant.tier,4);
- first();G.resumeGame(G.encode());command("野営広場");click("dialogButtons","変異した敵");
- assert.match(get("dialogText").textContent,/B1F/);first();click("dialogButtons","広場に戻る");
+ first();G.resumeGame(G.encode());command("手帳");click("dialogButtons","変異した敵");
+ assert.match(get("dialogText").textContent,/B1F/);first();click("dialogButtons","閉じる");
  revisit();Math.random=originalRandom;
  for(let i=0;i<7;i++){
-   command("仕込み");click("dialogButtons","落石を仕込む");click("dialogButtons","準備を終える");
+   command("罠を仕込む");click("dialogButtons","落石を仕込む");click("dialogButtons","準備を終える");
    await G.move(1);
    if(!G.foe)break;
    assert.equal(G.foe.tier,4);assert.ok(G.foe.pinned);await G.act("flee");
