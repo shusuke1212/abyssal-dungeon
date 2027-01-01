@@ -14,6 +14,7 @@ try{browser=await chromium.launch({headless:true,executablePath:process.env.CHRO
  await page.goto(base);
  const click=label=>page.getByRole('button',{name:new RegExp('^'+label)}).first().click();
  await page.locator("#start").click();
+ assert.equal(await page.innerText("#riskValue"),"0%");assert.equal(await page.innerText("#xpValue"),"0 / 28");
  await click("荷物");await click("冒険を保存");
  const seed=await page.evaluate(()=>localStorage.getItem("abyss.campaign.1"));
  for(const [floor,x,y,dir] of [[23,2,3,1],[28,3,2,2]]){
@@ -29,6 +30,7 @@ try{browser=await chromium.launch({headless:true,executablePath:process.env.CHRO
    await page.reload();await click("続きから");await click("手動保存");
    await page.waitForFunction(()=>Dungeon.ready());
    await page.waitForTimeout(450);
+   assert.equal(await page.innerText("#riskLabel"),"汚染");
    await page.screenshot({path:"/tmp/b"+(floor+1)+"wall.png"});
    await click("調べる");
    assert.doesNotMatch(await page.locator("#modal").innerText(),/古い木の柵|解除（試験）/);

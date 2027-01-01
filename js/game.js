@@ -636,13 +636,10 @@
   function renderStats() {
     bar("hp",run.hp,hpMax(),`${run.hp} / ${hpMax()}`);
     bar("mp",run.mp,mpMax(),`${run.mp} / ${mpMax()}`);
-    const showRisk=run.floor>=10||hasLR()||run.corruption>0;
-    $("xpLabel").textContent=inVoid()?"臨界超過":showRisk?"汚染":"経験";
-    $("xp").parentElement?.classList.toggle("tainted",showRisk);
-    if(showRisk) bar("xp",Math.min(run.corruption,100),100,`${run.corruption}%`);
-    else bar("xp",run.xp,xpGoal(),`Lv. ${run.level}`);
-    $("growth").textContent=showRisk?"Lv."+run.level+"　経験 "+run.xp+" / "+xpGoal():"";
-    $("growth").hidden=!showRisk;
+    $("xpLabel").textContent="Lv."+run.level+" 経験値";
+    bar("xp",run.xp,xpGoal(),run.xp+" / "+xpGoal());
+    $("riskLabel").textContent=run.corruption>100?"汚染（臨界超過）":"汚染";
+    bar("risk",Math.min(run.corruption,100),100,run.corruption+"%");
     $("gear").textContent=(hasLR()?"LR｜":"")+equippedName();
     $("gear").classList.toggle("lr",hasLR());
     if(enemy?.bioTrial) $("foeName").textContent=`${enemy.name}　MP ${enemy.mp}/${enemy.maxMp}　動力 ${enemy.bioBody.energy}%`;
@@ -1694,8 +1691,8 @@ ${spell.effect}`,[
       const profile=BioCombat.derive(enemy.visualConfig).stats;
       enemy.mp=profile.mp;enemy.magic=enemy.attack+Math.ceil(profile.magic/4);
       enemy.properties=BioMaster.profile(enemy.visualConfig.material);
-      enemy.mutable=run.floor>=10;
-      enemy.glitch=enemy.mutable&&run.floor%2===0;
+      enemy.mutable=run.deepest>=10;
+      enemy.glitch=run.floor>=10&&run.floor%2===0;
       if(enemy.glitch)enemy.name="異常体・"+enemy.name;
     }
     if(!developer&&enemy.portrait&&enemy.art!=="root"){

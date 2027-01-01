@@ -342,6 +342,7 @@ async function walk(k){
  first();assert.equal(G.run.deepest,0);
  if(process.env.SWORD_ONLY)console.log("PASS no research points spent during all 30 floors and both endings");
  console.log("PASS final floor reload, second ending, new cycle");
+ get("startThird").click();G.enter(0);await G.beginBattle("goblin",1);assert.ok(!G.foe.glitch);G.run.learnedSpells.add("inject");G.run.bugs=1;await G.act("inject");assert.ok(G.foe.mutated);assert.equal(G.run.bugs,0);console.log("PASS implant on revisiting B1");
  get("startThird").click();await G.beginBattle("errbat",1);assert.ok(G.foe.glitch);await G.act("replace");assert.ok(G.foe.glitch);G.run.learnedSpells.add("replace");G.run.learnedSpells.add("inject");await G.act("replace");assert.equal(G.run.bugs,1);assert.equal(G.foe.glitch,false);await G.act("inject");assert.ok(G.foe.mutated);assert.equal(G.run.bugs,0);await G.act("replace");for(let i=0;i<12&&G.foe;i++)await G.act("sword");assert.equal(G.run.shards,2);console.log("PASS extract, implant, mutation drop");
  get("startDeep").click();await G.beginBattle("beast",1);await G.act("sword","split");assert.equal(G.foe.balance,3);await G.act("sword","split");assert.ok(G.foe.opening);const before=G.foe.hp;await G.act("sword");assert.equal(before-G.foe.hp,Math.ceil(23*1.6));assert.equal(G.foe.opening,false);console.log("PASS stagger and follow-up");
  get("startThird").click();await G.beginBattle("errbat",1);

@@ -55,6 +55,7 @@ PASS save and resume before trap, consume once, refreeze and retreat
 29 14 114 rift rootmail
 30 14 114 rift rootmail
 PASS final floor reload, second ending, new cycle
+PASS implant on revisiting B1
 PASS extract, implant, mutation drop
 PASS stagger and follow-up
 PASS wing dive, locked intent, brace and desperation
@@ -171,6 +172,7 @@ PASS save and resume before trap, consume once, refreeze and retreat
 30 14 114 rift rootmail
 PASS no research points spent during all 30 floors and both endings
 PASS final floor reload, second ending, new cycle
+PASS implant on revisiting B1
 PASS extract, implant, mutation drop
 PASS stagger and follow-up
 PASS wing dive, locked intent, brace and desperation

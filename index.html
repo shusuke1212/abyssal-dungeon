@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#100e0d">
 <title>魔法と剣の深層迷宮｜石門の迷宮</title>
-<link rel="stylesheet" href="css/game.css?v=rc95">
+<link rel="stylesheet" href="css/game.css?v=rc953">
 <script defer src="js/physical-master.js?v=0.3"></script>
 <script defer src="js/chapter.js?v=rc951"></script>
 <script defer src="js/arsenal.js?v=rc95"></script>
@@ -26,7 +26,7 @@
 <script defer src="js/ctb.js?v=0.3"></script>
 <script defer src="js/blade.js?v=rc95"></script>
 <script defer src="js/stage.js"></script>
-<script defer src="js/game.js?v=rc952"></script>
+<script defer src="js/game.js?v=rc953"></script>
 </head>
 <body>
 <main class="game">
@@ -49,11 +49,12 @@
 <section class="resources" aria-label="ステータス">
 <div><div class="stat"><b>生命</b><span id="hpValue"></span></div><div class="meter life"><i id="hp"></i></div></div>
 <div><div class="stat"><b>魔力</b><span id="mpValue"></span></div><div class="meter mana"><i id="mp"></i></div></div>
-<div><div class="stat"><b id="xpLabel">経験</b><span id="xpValue"></span></div><div class="meter xp"><i id="xp"></i></div></div>
+<div id="growth"><div class="stat"><b id="xpLabel">経験値</b><span id="xpValue"></span></div><div class="meter xp"><i id="xp"></i></div></div>
+<div><div class="stat"><b id="riskLabel">汚染</b><span id="riskValue"></span></div><div class="meter tainted"><i id="risk"></i></div></div>
 </section>
 <section class="deck">
 <div class="deck-head"><div><div class="eyebrow" id="mode">EXPLORATION</div><b id="objective"></b></div><span id="gear" class="gear">鉄の剣</span></div>
-<div id="growth" hidden></div><div id="ctbOrder" class="ctb-order" hidden></div>
+<div id="ctbOrder" class="ctb-order" hidden></div>
 <div class="commands" id="commands"></div>
 <div class="spell-status" id="spellStatus" role="status"></div>
 <p class="hint" id="hint"></p>

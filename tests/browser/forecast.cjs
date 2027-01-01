@@ -18,6 +18,7 @@ try{browser=await chromium.launch({headless:true,executablePath:process.env.CHRO
  const turn=()=>page.waitForFunction(()=>document.querySelector("#objective").textContent.includes("あなたの手番"));
  await turn();
  assert.match(await page.locator("#growth").innerText(),/経験/);
+ assert.match(await page.locator("#xpValue").innerText(),/^[0-9]+ \/ [0-9]+$/);assert.ok(await page.locator("#riskValue").isVisible());
  await page.locator("#commands").getByRole("button",{name:/^魔法/}).click();
  const attack=page.locator(".magic-choice");
  assert.equal(await attack.count(),4);
