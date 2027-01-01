@@ -57,6 +57,7 @@ PASS save and resume before trap, consume once, refreeze and retreat
 PASS final floor reload, second ending, new cycle
 PASS implant on revisiting B1
 PASS extract, implant, mutation drop
+PASS mutation ratio, stacking, extraction, flee, reload, death, camp list, trap kills, legendary reward
 PASS stagger and follow-up
 PASS wing dive, locked intent, brace and desperation
 PASS gallery 1 030003311111100333
@@ -128,6 +129,8 @@ tests/browser/forge.cjs
 PASS real UI forge, reforge, salvage, sell/reload/buyback and max power forecast
 tests/monster-visual-test.cjs
 PASS all 2160 visual combinations, 18 legacy mappings, 6 shape masks + 54 cached material bodies, state overlays
+tests/browser/mutants.cjs
+PASS mobile implant, retreat, trap, manual save, reload, suppression
 tests/no-research.cjs
 PASS research required for all 65 nodes
 PASS full bag, cancel swap, protected spare retained, new weapon equipped in spare slot
@@ -174,6 +177,7 @@ PASS no research points spent during all 30 floors and both endings
 PASS final floor reload, second ending, new cycle
 PASS implant on revisiting B1
 PASS extract, implant, mutation drop
+PASS mutation ratio, stacking, extraction, flee, reload, death, camp list, trap kills, legendary reward
 PASS stagger and follow-up
 PASS wing dive, locked intent, brace and desperation
 PASS gallery 1 030003311111100333

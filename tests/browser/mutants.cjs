@@ -1,0 +1,43 @@
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+const http=require('node:http'),fs=require('node:fs'),path=require('node:path');
+const root=path.resolve(__dirname,'..','..');
+(async()=>{
+ const server=http.createServer((req,res)=>{const f=path.join(root,new URL(req.url,'http://localhost').pathname);fs.readFile(f,(err,data)=>{if(err){res.writeHead(404);return res.end();}res.setHeader('Content-Type',({'.html':'text/html','.js':'text/javascript','.css':'text/css','.webp':'image/webp'})[path.extname(f)]||'application/octet-stream');res.end(data);});});
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ let browser;
+try{browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH,args:["--no-sandbox"]});
+ const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:"reduce"});
+ page.setDefaultTimeout(10000);
+ const errors=[];page.on("pageerror",e=>errors.push(e.message));
+ const base="http://127.0.0.1:"+server.address().port+"/index.html";
+ await page.goto(base);
+ const click=label=>page.getByRole('button',{name:new RegExp('^'+label)}).first().click();
+ await page.locator("#start").click();
+ assert.equal(await page.innerText("#riskValue"),"0%");assert.equal(await page.innerText("#xpValue"),"0 / 28");
+ await click("荷物");await click("冒険を保存");
+ await page.evaluate(()=>{
+   const k="abyss.campaign.1",s=JSON.parse(localStorage.getItem(k)),d=JSON.parse(s.data);
+   d.phase="explore";d.pose={x:1,y:5,dir:1};
+   d.run.deepest=10;d.run.bugs=1;d.run.learnedSpells.$set.push("inject");
+   s.data=JSON.stringify(d);
+   let h=0;for(let i=0;i<s.data.length;i++)h=(Math.imul(h,31)+s.data.charCodeAt(i))>>>0;
+   s.check=h;localStorage.setItem(k,JSON.stringify(s));
+ });
+ await page.reload();await click("続きから");await click("手動保存");
+ await page.waitForFunction(()=>Dungeon.ready());
+ await page.evaluate(()=>Math.random=()=>.3);
+ await click("進む");
+ await page.waitForFunction(()=>document.querySelector("#objective").textContent.includes("あなたの手番"));
+ await page.locator("#commands").getByRole("button",{name:/^魔法/}).click();
+ await click("禁術");
+ await page.locator(".magic-choice").filter({hasText:"インプラント"}).click();
+ await page.waitForFunction(()=>document.querySelector("#spellStatus").textContent.includes("危険度"));
+ await page.screenshot({path:"/tmp/mutcombat.png"});
+ await click("退く");await click("仕込み");await click("落石を仕込む");await click("準備を終える");
+ await click("荷物");await click("冒険を保存");await page.reload();await click("続きから");await click("手動保存");
+ await page.waitForFunction(()=>Dungeon.ready());await page.screenshot({path:"/tmp/mutmap.png"});
+ await click("進む");await page.waitForFunction(()=>document.querySelector("#spellStatus").textContent.includes("再生停止中"));
+ await click("退く");assert.deepEqual(errors,[]);console.log("PASS mobile implant, retreat, trap, manual save, reload, suppression");
+ }finally{if(browser)await browser.close();server.close();}
+})().catch(e=>{console.error(e);process.exitCode=1});

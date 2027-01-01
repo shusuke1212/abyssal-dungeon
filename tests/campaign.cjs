@@ -342,8 +342,47 @@ async function walk(k){
  first();assert.equal(G.run.deepest,0);
  if(process.env.SWORD_ONLY)console.log("PASS no research points spent during all 30 floors and both endings");
  console.log("PASS final floor reload, second ending, new cycle");
+ const originalRandom=Math.random;Math.random=()=>.1;
  get("startThird").click();G.enter(0);await G.beginBattle("goblin",1);assert.ok(!G.foe.glitch);G.run.learnedSpells.add("inject");G.run.bugs=1;await G.act("inject");assert.ok(G.foe.mutated);assert.equal(G.run.bugs,0);console.log("PASS implant on revisiting B1");
  get("startThird").click();await G.beginBattle("errbat",1);assert.ok(G.foe.glitch);await G.act("replace");assert.ok(G.foe.glitch);G.run.learnedSpells.add("replace");G.run.learnedSpells.add("inject");await G.act("replace");assert.equal(G.run.bugs,1);assert.equal(G.foe.glitch,false);await G.act("inject");assert.ok(G.foe.mutated);assert.equal(G.run.bugs,0);await G.act("replace");for(let i=0;i<12&&G.foe;i++)await G.act("sword");assert.equal(G.run.shards,2);console.log("PASS extract, implant, mutation drop");
+ Math.random=originalRandom;
+ // Fight a real map encounter; use fixed rolls so both extremes are repeatable.
+ const revisit=()=>G.enter(0,"",{x:1,y:5,dir:1});
+ const site=()=>G.run.progress[0].sites["2,5"];
+ get("startThird").click();revisit();
+ G.run.learnedSpells=new Set(["inject","replace"]);G.run.bugs=2;
+ Math.random=()=>.5;
+ await G.move(1);G.foe.hp=3;G.foe.parts[1].hp=0;
+ await G.act("inject");
+ assert.equal(G.foe.hp,Math.ceil(G.foe.max/10));
+ const maxBefore=G.foe.max;
+ await G.act("inject");
+ assert.equal(G.foe.stacks,2);assert.ok(G.foe.max>maxBefore);
+ assert.equal(G.foe.hp,Math.ceil(G.foe.max*Math.ceil(maxBefore/10)/maxBefore/2));
+ await G.act("replace");assert.equal(G.foe.glitch,false);
+ const stats=[G.foe.hp,G.foe.max,G.foe.attack];
+ await G.act("flee");assert.equal(site().mutant.stacks,2);
+ G.enter(1,"");revisit();G.resumeGame(G.encode());await G.move(1);
+ assert.deepEqual([G.foe.hp,G.foe.max,G.foe.attack],stats);
+ assert.equal(G.foe.parts[1].hp,0);assert.equal(G.foe.glitch,false);
+ await G.act("sword");assert.ok(!G.foe);assert.ok(!site()?.mutant);
+ assert.equal(G.run.shards,2);
+ get("startThird").click();revisit();G.run.learnedSpells.add("inject");G.run.bugs=1;
+ await G.move(1);Math.random=()=>.999;
+ await G.act("inject");assert.equal(G.run.hp,0);assert.equal(site().mutant.tier,4);
+ first();G.resumeGame(G.encode());command("野営広場");click("dialogButtons","変異した敵");
+ assert.match(get("dialogText").textContent,/B1F/);first();click("dialogButtons","広場に戻る");
+ revisit();Math.random=originalRandom;
+ for(let i=0;i<7;i++){
+   command("仕込み");click("dialogButtons","落石を仕込む");click("dialogButtons","準備を終える");
+   await G.move(1);
+   if(!G.foe)break;
+   assert.equal(G.foe.tier,4);assert.ok(G.foe.pinned);await G.act("flee");
+ }
+ assert.ok(!G.foe);assert.ok(!site()?.mutant);
+ assert.ok(G.run.progress[0].defeated.has("2,5"));
+ assert.equal(Chapter.gear[G.run.progress[0].left[0]].grade,4);
+ console.log("PASS mutation ratio, stacking, extraction, flee, reload, death, camp list, trap kills, legendary reward");
  get("startDeep").click();await G.beginBattle("beast",1);await G.act("sword","split");assert.equal(G.foe.balance,3);await G.act("sword","split");assert.ok(G.foe.opening);const before=G.foe.hp;await G.act("sword");assert.equal(before-G.foe.hp,Math.ceil(23*1.6));assert.equal(G.foe.opening,false);console.log("PASS stagger and follow-up");
  get("startThird").click();await G.beginBattle("errbat",1);
  assert.equal(G.plan().kind,"dive");

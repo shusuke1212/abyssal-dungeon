@@ -455,6 +455,16 @@
        !r.loot.has(r.weapon)||!r.loot.has(r.armor)||[...r.loot].some(id=>!gear[id])||
        r.progress.length!==30||!r.progress.every(f=>f.bio&&f.environment&&["map","defeated","opened","burned","rested","seen"].every(k=>f[k] instanceof Set)))throw Error();
     A.validate(r);
+    r.progress.forEach((f,i)=>{
+      for(const [key,site] of Object.entries(f.sites||{})){
+        const m=site.mutant;
+        if(!m)continue;
+        const base=enemies[world[i].enemies[key]];
+        if(!base||base.boss||f.defeated.has(key)||!Number.isInteger(m.tier)||m.tier<0||m.tier>4||
+          ![m.hp,m.max,m.stacks,m.attack,m.magic,m.heavy].every(v=>Number.isSafeInteger(v)&&v>0)||m.hp>m.max||
+          !Array.isArray(m.parts)||m.parts.length!==2||!m.parts.every(n=>Number.isInteger(n)&&n>=0&&n<=2))throw Error("変異した敵の記録が不正です");
+      }
+    });
     for(const f of r.progress)if(f.left&&(!Array.isArray(f.left)||!f.left.every(id=>A.ids.includes(id))))throw Error();
     return save;
   }
@@ -869,6 +879,7 @@
       for(const [key,label] of [["might",spellName("might")],["barrier",spellName("barrier")],["mirror",spellName("mirror")]]){
         if(run.buffs?.[key]) status.push(`${label} ${run.buffs[key]}${initiative?"刻":""}`);
       }
+      if(enemy.mutated)status.push(describeMutant(enemy));
       if(enemy.mutable)status.push((enemy.glitch?"異常体 ／ ":"")+"異常片 "+run.bugs+" ／ 敵MP "+enemy.mp);
       if(enemy.chill) status.push("敵：冷却 "+duration(enemy.chill));
       if(enemy.slow)status.push("敵：スロウ "+duration(enemy.slow));
@@ -1331,9 +1342,63 @@
         command("荷物に戻る","",equipment)
       ]);
   }
-  const trapNames={snare:"絡み縄",acid:"錆の小瓶",frost:"霜の刻印"};
+  const trapNames={rocks:"落石",snare:"絡み縄",acid:"錆の小瓶",frost:"霜の刻印"};
   function supplies(){
     return run.kit??={snare:1,acid:1,frost:1};
+  }
+  // Only persist the creature. The encounter direction, allies and CTB clock belong to a battle.
+  const mutantKeys="hp max attack heavy magic mp turn tier stacks regen rapid decay glitch balance opening braced brittle chilled shocked veil poison chill slow haste weaken skip aim field".split(" ");
+  function rememberMutant(){
+    if(!enemy?.mutated)return;
+    const site=record().sites[enemy.key]??={};
+    const m=site.mutant={};
+    for(const k of mutantKeys)if(enemy[k]!=null)m[k]=enemy[k];
+    m.hp=Math.max(1,m.hp);
+    m.parts=enemy.parts.map(p=>p.hp);
+    site.field=enemy.field;
+  }
+  function restoreMutant(){
+    const m=record().sites?.[enemy.key]?.mutant;
+    if(!m||!enemy.mutable||!enemy.parts)return;
+    for(const k of mutantKeys)if(m[k]!=null)enemy[k]=m[k];
+    enemy.mutated=true;
+    enemy.parts.forEach((p,i)=>p.hp=m.parts[i]);
+    enemy.weakenUntil=enemy.weaken||0;
+    enemy.name=(m.glitch?"異常体・":"")+enemy.name.replace(/^異常体・/,"");
+  }
+  function describeMutant(m){
+    return ["変異"+m.stacks+"回","危険度 "+(m.tier+1)+"/5",m.rapid&&"連続攻撃×"+m.rapid,
+      m.regen&&(m.pinned?"再生停止中":"攻撃時に生命を回復"),m.decay&&"攻撃のたびに自傷"].filter(Boolean).join(" ／ ");
+  }
+  function mutate(){
+    const roll=Math.random(),rank=roll<.45?0:roll<.75?1:roll<.93?2:roll<.99?3:4;
+    const e=enemy,ratio=e.hp/e.max/(e.glitch?2:1);
+    e.stacks=(e.stacks||0)+1;
+    e.tier=Math.min(4,Math.max(e.tier||0,rank+Math.floor((e.stacks-1)/2)));
+    const factor=[1,1.5,2.2,3,6][e.tier]*(1+.12*Math.min(8,e.stacks-1));
+    const trait=Math.random();
+    if(trait<.18)e.decay=true;
+    else if(trait<.43)e.regen=true;
+    if(trait>.75||e.tier>=3)e.rapid=Math.max(e.rapid||0,Math.min(4,2+Math.floor(e.tier/2)));
+    e.max=Math.max(e.max,Math.ceil((40+run.level*8)*factor));
+    e.hp=Math.max(1,Math.ceil(e.max*ratio));
+    e.attack=Math.max(e.attack,Math.ceil((9+run.level*1.4)*factor));
+    e.heavy=Math.max(e.heavy,Math.ceil(e.attack*1.5));
+    e.magic=Math.max(e.magic,Math.ceil(e.attack*1.15));
+    e.glitch=e.mutated=true;
+    delete e.intent;
+  }
+  function mutantList(){
+    const lines=[];
+    run.progress.forEach((f,i)=>{
+      for(const [key,s] of Object.entries(f.sites||{})){
+        const m=s.mutant;
+        if(!m||f.defeated.has(key))continue;
+        const [x,y]=key.split(",");
+        lines.push("B"+(i+1)+"F　"+enemies[world[i].enemies[key]].name+"（東"+x+"・南"+y+"）\n生命 "+m.hp+" / "+m.max+"　"+describeMutant(m));
+      }
+    });
+    openModal("CAMP","変異した敵",lines.length?"地図の左上から数えた位置です。紫の印が目印です。\n\n"+lines.join("\n\n"):"変異させた敵は残っていません。",[command("戻る","",campHall)]);
   }
   function campHall(){
     const kit=supplies();
@@ -1341,6 +1406,7 @@
       command("工房で罠を補充","縄 "+kit.snare+"・小瓶 "+kit.acid+"・刻印 "+kit.frost+" ／ 各2個まで無料",()=>{
         for(const id of Object.keys(kit))kit[id]=Math.max(2,kit[id]);S.play("reward");campHall();
       },"accent",Object.values(kit).every(n=>n>=2)),
+      command("変異した敵","生き残った敵の場所・生命・能力",mutantList),
       command("炊事場で休む","生命・魔力を回復し、汚染を浄化",()=>{closeModal();restAtCampfire("香草のスープを飲んで身体を休めた。");}),
       command("武具の天幕","装備と持ち物",equipment),
       command("鍛冶","強化・打ち直し・分解",forgeMenu),
@@ -1364,13 +1430,18 @@
     const site=record().sites[key]??={};
     D.refresh();
     const kit=supplies(),buttons=[];
+    if(site.mutant)buttons.push(command("落石を仕込む","変異した敵の最大生命の15％を削り、この戦いでは再生を止める。道具は不要。",()=>{
+      site.trap="rocks";prepareAmbush();
+    },"accent",!!site.trap));
     const trapInfo={snare:"敵の初手を封じる",acid:"装甲の耐久を2削り、敵をもろくする。",frost:"冷却で敵の体勢を2削る"};
     for(const [trap,name] of Object.entries(trapNames)){
+      if(trap==="rocks")continue;
       buttons.push(command(name+" ×"+kit[trap],trapInfo[trap],()=>{
         kit[trap]--;site.trap=trap;prepareAmbush();
       },"accent",!!site.trap||!kit[trap]));
     }
-    if(site.trap)buttons.push(command("罠を回収","手持ちに戻す（各2個まで）",()=>{kit[site.trap]=Math.min(2,kit[site.trap]+1);delete site.trap;prepareAmbush();}));
+    if(site.trap==="rocks")buttons.push(command("落石を解除","",()=>{delete site.trap;prepareAmbush();}));
+    else if(site.trap)buttons.push(command("罠を回収","手持ちに戻す（各2個まで）",()=>{kit[site.trap]=Math.min(2,kit[site.trap]+1);delete site.trap;prepareAmbush();}));
     for(const [spell,field,detail] of [["genWater","water","雷撃・冷却・蒸気"],["cool","ice","氷片で装甲を削る"],["genPlant","wood","ファイアアロー・腐朽"]]){
       if(spell==="cool"&&site.field!=="water")continue;
       const cost=Environment.spells[spell][1];
@@ -1389,6 +1460,11 @@
     const trap=site.trap;
     if(!trap)return "";
     delete site.trap;
+    if(trap==="rocks"&&enemy.mutated){
+      const damage=Math.min(enemy.hp,Math.ceil(enemy.max*.15));
+      enemy.hp-=damage;enemy.pinned=true;
+      return "　落石で敵に"+damage+"ダメージ。再生を封じた。";
+    }
     if(trap==="snare")enemy.skip=true;
     if(trap==="frost"){enemy.chilled=true;pressure(2);}
     if(trap==="acid"){enemy.brittle=true;return "　錆の小瓶で敵がもろくなった。"+breakPart(enemy.parts[1],2);}
@@ -1403,6 +1479,8 @@
     renderStats();
   }
   function camp(message) {
+    const persistent=!!enemy?.mutated;
+    if(persistent)rememberMutant();
     watchedEnvironment=null;
     window.MagicVFX.clear();
     run.floor=0;
@@ -1417,10 +1495,11 @@
     $("foe").hidden=true;
     restAtCampfire(message);
     render();
+    if(persistent)saveGame(slot+".auto");
   }
   const magicBook=[
-    {id:"replace",name:"エクストラクト",icon:"◇",group:"禁術",mp:0,depth:10,battleOnly:true,effect:"異常を抜き取り、異常片を得る。汚染＋6。"},
-    {id:"inject",name:"インプラント",icon:"◆",group:"禁術",mp:0,depth:10,battleOnly:true,effect:"異常片1個で一般敵を変異させる。既に異常なら生命を半減。汚染＋8。"},
+    {id:"replace",name:"エクストラクト",icon:"◇",group:"禁術",mp:0,depth:10,battleOnly:true,effect:"異常を抜き取り、異常片を得る。変異した能力は残る。汚染＋6。"},
+    {id:"inject",name:"インプラント",icon:"◆",group:"禁術",mp:0,depth:10,battleOnly:true,effect:"異常片1個で一般敵を変異させる。強さは予測不能。残り生命の割合を引き継ぎ、既に異常ならその割合が半分になる。逃げても変異は残る。汚染＋8。"},
     {id:"scatter",name:"裂帛の風",group:"風",icon:"彡",mp:4,color:"ice",battleOnly:true,effect:"気体を拡散させる。"},
     {id:"unweave",name:"解紋の糸",group:"情報",icon:"◇",mp:5,color:"frozen",battleOnly:true,effect:"情報体の術式をほどく。"},
     {id:"fire",name:"ファイアアロー",group:"火",icon:"▲",mp:4,color:"fire",effect:"敵単体に炎の一撃。燃える敵は、とどめで戦利品ごと灰になる。"},
@@ -1691,8 +1770,8 @@ ${spell.effect}`,[
       const profile=BioCombat.derive(enemy.visualConfig).stats;
       enemy.mp=profile.mp;enemy.magic=enemy.attack+Math.ceil(profile.magic/4);
       enemy.properties=BioMaster.profile(enemy.visualConfig.material);
-      enemy.mutable=run.deepest>=10;
-      enemy.glitch=run.floor>=10&&run.floor%2===0;
+      enemy.mutable=run.deepest>=10&&id!=="ctbTrial"&&!generated;
+      enemy.glitch=enemy.mutable&&run.floor>=10&&run.floor%2===0;
       if(enemy.glitch)enemy.name="異常体・"+enemy.name;
     }
     if(!developer&&enemy.portrait&&enemy.art!=="root"){
@@ -1702,6 +1781,7 @@ ${spell.effect}`,[
       const remaining=reserves[enemy.key];
       enemy.allies={shield:remaining?.shield??(14+run.level*2),mana:remaining?.mana??8,ordered:false,cover:false};
     }
+    restoreMutant();
     if(id==="ctbTrial"){enemy.ctbTrial=true;enemy.trialParalysis=run.trialParalysis;enemy.poison=run.trialEnemyPoison;run.environmentBody.poison=run.trialPoison;run.conditionCarry=0;}
     if(!enemy.practice&&enemy.art!=="root"){initiative=CTB.create(run.conditionCarry);if(!generated)enemy.speed=run.enemySpeedOverride;enemy.guarding=false;}
     if(enemy.practice) enemy.hp=run.practiceTarget.durability;
@@ -1868,9 +1948,12 @@ ${spell.effect}`,[
         const {shield,mana}=enemy.allies;
         record().reserves[enemy.key]={shield,mana};
       }
+      rememberMutant();
       if(!enemy.ctbTrial&&!enemy.bioTrial)D.retreat(enemy.direction);
       S.play("step");
-      leaveBattle(enemy.bioTrial?"生体戦を中断した。実験前の状態に戻った。":"間合いを切り、一歩退いた。");
+      const persistent=enemy.mutated;
+      leaveBattle(enemy.bioTrial?"生体戦を中断した。実験前の状態に戻った。":persistent?"一歩退いた。変異した敵は紫の印に残る。［仕込み］で罠を使える。":"間合いを切り、一歩退いた。");
+      if(persistent)saveGame(slot+".auto");
       return;
     }
     if(!enemy.practice&&!enemy.bioTrial) run.corruption=Math.min(corruptionMax(),run.corruption+corruptionCost(kind)+(kind==="echo"?8:kind==="mirror"?10:0));
@@ -1894,9 +1977,8 @@ ${spell.effect}`,[
         note="エクストラクトで異常を抽出。異常片 "+run.bugs+" 個。刃が届くようになった。";
       }else{
         run.bugs--;
-        if(enemy.glitch)enemy.hp=Math.ceil(enemy.hp/2);
-        enemy.glitch=true;enemy.mutated=true;
-        note="インプラントで変異が始まった。倒すとグリッチ片を落とす。";
+        mutate();
+        note="インプラントで敵が変異した。"+describeMutant(enemy);
       }
       $("foeName").textContent=(enemy.glitch?"異常体・":"")+enemy.name.replace(/^異常体・/,"");
       D.distort();
@@ -2060,6 +2142,7 @@ ${spell.effect}`,[
     if(battleFinished)return true;
     if(run.hp<=0){
       if(enemy.bioTrial){leaveBattle("生体戦で敗北。実験前の状態に戻った。");return true;}
+      rememberMutant();
       battleFinished=true;busy=true;render();
       if(inVoid())voidDefeat();
       else openModal("FALLEN","力尽きた","生命が尽きた。地図と装備を引き継いで探索を再開できる。",[
@@ -2105,6 +2188,19 @@ ${spell.effect}`,[
       a.shield-=absorbed;a.cover=false;damage-=absorbed;
       trialEffect=" ／ イオが"+absorbed+"肩代わり";
     }
+    if(enemy.rapid){
+      damage*=enemy.rapid;
+      trialEffect+=" ／ "+enemy.rapid+"連撃";
+    }
+    if(enemy.hp>0&&enemy.regen&&!enemy.pinned){
+      const heal=Math.min(enemy.max-enemy.hp,Math.ceil(enemy.max*.1));
+      enemy.hp+=heal;
+      if(heal)trialEffect+="　敵の生命が"+heal+"回復した。";
+    }
+    if(enemy.decay){
+      const loss=Math.min(enemy.hp,Math.ceil(enemy.max*.15));
+      enemy.hp-=loss;trialEffect+="　敵も"+loss+"ダメージを受けた。";
+    }
     const lost=Math.min(run.hp,damage);
     run.hp=Math.max(0,run.hp-damage);
     if(enemy.ctbTrial&&enemy.trialParalysis&&!enemy.trialParalysisUsed){
@@ -2133,6 +2229,7 @@ ${spell.effect}`,[
     if(defeated.ctbTrial){leaveBattle("CTB試験体を倒した。試験終了。");return;}
     if(defeated.art==="dragon") run.ending=dragonLocked()?"rift":"sealed";
     record().defeated.add(defeated.key);
+    if(defeated.mutated)delete record().sites[defeated.key];
     run.xp+=defeated.xp;
     let leveled=false;
     while(run.xp>=xpGoal()){
@@ -2169,12 +2266,19 @@ ${spell.effect}`,[
         const id=["hammer","pick","seamblade","trident","frostaxe","sickle"][chapter()];
         (record().left??=[]).push(id);
         result+="　"+gear[id].name+"を発見。"+reward(2);
+      }else if(defeated.mutated){
+        const mat=["骨","鋼","銀","水晶","黒曜石"][defeated.tier];
+        const stock=run.pack.stock;
+        stock[mat]=(stock[mat]||0)+1;
+        result+="　"+mat+"を1個回収。";
+        if(defeated.tier>=2)result+=reward(defeated.tier);
       }else if(Math.random()<(broken?.55:defeated.art==="golem"?.45:.22)){
         result+=reward(broken||defeated.art==="golem"?1:0);
       }
       if(defeated.boss&&[4,9,14].includes(run.floor))result+="　研究のやり直し券を入手。";
     }
     leaveBattle(result+salvage+(leveled?` Lv.${run.level}に上がった。`:""));
+    if(defeated.mutated)saveGame(slot+".auto");
   }
   function leaveBattle(message) {
     if(initiative)run.conditionCarry=CTB.carry(initiative);
@@ -2393,6 +2497,10 @@ ${spell.effect}`,[
     destination.focus({preventScroll:true});
   }
   function title() {
+    if(enemy?.mutated&&battleFinished&&run.hp<=0){
+      if(inVoid()){run.hp=Math.floor(hpMax()/2);run.mp=8;enter(run.floor,"");}
+      else camp("野営地で目を覚ました。");
+    }
     clock.reset();$("worldTime").textContent="経過 "+WorldClock.format(0);
     developer=false;
     closeModal();

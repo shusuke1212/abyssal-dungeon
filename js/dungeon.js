@@ -556,6 +556,7 @@ window.Dungeon = (() => {
         map.fillRect(x*12+2,y*12+5,8,2);
         map.fillRect(x*12+5,y*12+2,2,8);
       }
+      if(site.mutant){map.fillStyle="#cd76ff";map.fillRect(x*12+3,y*12+3,6,6);}
     }
     if(upper)layout.forEach((row,y)=>[...row].forEach((tile,x)=>{
       const color=({"0":"#ffb64a","1":"#aac9ff","2":"#35f9d8",X:"#ffd06a"})[tile];
