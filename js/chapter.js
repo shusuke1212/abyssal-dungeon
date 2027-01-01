@@ -267,3 +267,72 @@ window.Chapter = {
    window.Chapter.floors[index].obstacles={"3,3":{...wood,axis:"cross",legacyFence:true}};
  }
 }
+
+// Stable side maps: save only discoveries, not a duplicate map or a random seed.
+window.SidePaths=(()=>{
+ const routes=[
+  [2,"analyze",[4,5,1,4,5],"文字の裏に、ミナの筆跡がある。「誰も読めなくても、名前だけは消さないで」"],
+  [6,"coordLock",[6,7,6,7],"同じ角を曲がるたびに足跡が一つ増えていた。三人でここを歩いた日がある。"],
+  [10,"nullify",[12,14,12,11,12,14],"無数の声が同じ言葉を返す。一人だけ答えが違う。「僕はレンだ。君は？」"],
+  [15,"overclock",[8,9,13,8,9],"止まった針を動かすと、アリスの声が続いた。「門番は、交代できるの」"],
+  [20,"restore",[2,3,10,11,15],"消えた名簿を復元した。門番の欄には、三人分の署名が並んでいる。"],
+  [25,"link",[15,13,14,2,4],"三つの手形が重なると、門は軽く動いた。一人で支える必要はなかった。"]
+ ];
+ const spells=[[],["spoof"],["interpolate"],["normalize"],["analyze","decrypt"],["reveal"],["coordLock"],["analyze","normalize"],["overclock"],["breakLoop"],["restore"],["paramLock"],["nullify","deleteClone"],["flush"],["priority"],["cache","link"]];
+ const hints=["","壁が通行人の身元を調べている。","床の一部が抜け落ちている。","欠けた床から汚染が漏れている。","扉に浮かぶ文字が読めない。","風は通るのに手が何かに当たる。","何度進んでも入口に戻る。","足を踏み出すと方角がずれる。","砂粒が空中で止まっている。","入口までの道が巻き戻される。","通り抜けると生命と魔力を失う。","力が吸い取られる。","倒しても敵が複製される。先に複製を止めよう。","歩いたはずの一歩がまだ残っている。","進む命令と戻る命令が衝突している。","向こう岸とのつながりが途切れている。"];
+ function extend(f,i){
+   const r=routes.findIndex(a=>a[0]===i);
+   const map=f.map.map(s=>s.replaceAll("P","."));
+   if(r<0)return {...f,map};
+   // A loop off the eastern passage, a tool shortcut and a separate portal alcove.
+   const rows=map.map(s=>[...s+"######"]);
+   for(let y=2;y<=6;y++)for(let x=9;x<=12;x++)if(x===9||x===12||y===2||y===6)rows[y][x]=".";
+   rows[2][8]=rows[6][8]=".";rows[4][13]="O";rows[4][10]="Q";rows[4][11]=".";
+   rows[3][9]="R";rows[6][11]="C";
+   const id=["P05","P08","P06"][r%3];
+   const wall=Object.values(window.Chapter.floors[0].obstacles).find(o=>o.id===id);
+   return {...f,map:rows.map(a=>a.join("")),route:r,treasure:{...f.treasure,"11,6":"tonic"},
+     obstacles:{...f.obstacles,"10,4":{...wall,id,axis:"x"}}};
+ }
+ function make(r,n){
+   const [host,,levels]=routes[r],w=11+2*((n+r)%4),h=11+2*(n%3);
+   let seed=181+host*123+n*931;
+   const roll=k=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return Math.floor(seed/4294967296*k);};
+   const grid=Array.from({length:h},()=>Array(w).fill("#"));
+   const origin=[1,h-2],nodes=[],ends=[];
+   function visit(x,y,path){
+     grid[y][x]=".";nodes.push(path);
+     const dirs=[[2,0],[0,-2],[-2,0],[0,2]];
+     let count=0;
+     while(dirs.length){
+       const [a,b]=dirs.splice(roll(dirs.length),1)[0],u=x+a,v=y+b;
+       if(grid[v]?.[u]!=="#")continue;
+       count++;grid[y+b/2][x+a/2]=".";
+       visit(u,v,[...path,[x+a/2,y+b/2],[u,v]]);
+     }
+     if(!count)ends.push(path);
+   }
+   visit(...origin,[origin]);
+   const path=nodes.sort((a,b)=>b.length-a.length)[0],enemies={},obstacles={},treasure={};
+   const put=([x,y],tile)=>grid[y][x]=tile;
+   const at=p=>path[Math.floor((path.length-1)*p)];
+   const gate=at(.48),chest=ends.find(p=>p!==path)?.at(-1)||at(.82);
+   put(origin,"S");put(path.at(-1),"X");put(chest,"C");treasure[chest]="tonic";
+   put(gate,"G");
+   const guard=at(.72);put(guard,"E");
+   enemies[guard]=["guard","slime","errbat","malware","wraith","blacksignal"][r];
+   const rest=at(.27);put(rest,"R");
+   if(r===5){
+     const wall=at(.59),id=["P05","P08","P05","P08","P05"][n];
+     put(wall,"Q");obstacles[wall]={...Object.values(window.Chapter.floors[0].obstacles).find(o=>o.id===id),id,axis:wall[0]===path[path.indexOf(wall)-1][0]?"y":"x"};
+   }
+   if((r===2||r===5)&&n===levels.length-1){
+     const [x,y]=path.find(([x,y],j)=>j>1&&j<path.length-2&&(x===1||x===w-2||y===1||y===h-2)&&grid[y][x]===".");
+     put([x===1?0:x===w-2?w-1:x,y===1&&x!==1&&x!==w-2?0:y===h-2&&x!==1&&x!==w-2?h-1:y],"Z");
+   }
+   return {host,n,route:r,gate:String(gate),code:levels[n],tier:r,name:"B"+(host+1)+"F 分岐　"+(n+1)+" / "+levels.length,
+     map:grid.map(a=>a.join("")),enemies,treasure,obstacles};
+ }
+ const maps=routes.flatMap((a,r)=>a[2].map((_,n)=>make(r,n)));
+ return {routes,maps,extend,spells,hints};
+})();

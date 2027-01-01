@@ -107,7 +107,7 @@ window.Dungeon = (() => {
     fixtures = [];
     layout.forEach((row, y) => [...row].forEach((tile, x) => {
       if (tile === "S") pose = {x,y,dir:0};
-      const type = {V:"bio",Q:"obstacle",T:"flame", H:"campfire", L:"library", Y:"target", C:"chest", R:"flame", X:"gate", P:"pillar"}[tile];
+      const type = {V:"bio",Q:"obstacle",T:"flame", H:"campfire", L:"library", Y:"target", C:"chest", R:"flame", X:"gate", O:"portal",Z:"sealed",G:"fault"}[tile];
       if (type) fixtures.push({x:x+.5,y:y+.5,type,key:`${x},${y}`,state:tile==="Y"?floor.practiceTarget:tile==="Q"?obstacles[`${x},${y}`]:null});
     }));
     for(const [key,id] of Object.entries(floor.enemies||{})){
@@ -163,10 +163,10 @@ window.Dungeon = (() => {
     if (tile === "Y") return "target";
     if (tile === "V") {visited.add(`${x},${y}`);drawMap();return "bio";}
     if (tile === "L") return "library";
-    if (tile === "X") {
+    if ("XOZ".includes(tile)||tile==="G"&&!opened.has("gate")) {
       visited.add(`${x},${y}`);
       drawMap();
-      return "X";
+      return tile;
     }
     if(tile==="Q"&&!burned.has(`${x},${y}`)&&(!env[`${x},${y}`]||Environment.blocked(env[`${x},${y}`]))){visited.add(`${x},${y}`);drawMap();return "obstacle";}
     pose.x=x;
@@ -320,6 +320,7 @@ window.Dungeon = (() => {
       return {...item, z:rx*dx+ry*dy, side:ry*dx-rx*dy};
     }).filter(item=>item.z>.06).sort((a,b)=>b.z-a.z);
     for(const item of visible){
+      if(item.type==="fault"&&opened.has("gate"))continue;
       if(item.type==="enemy"&&defeated.has(item.key))continue;
       const x=w/2+focal*item.side/item.z;
       const unit=focal/item.z;
@@ -418,20 +419,34 @@ window.Dungeon = (() => {
             view.fill();
           }
         }
-      }else if(item.type==="pillar"){
-        view.fillStyle="#3a2d21";
-        view.fillRect(-.22,-.63,.26,1.24);
-        view.fillStyle="#675243";
-        view.fillRect(-.19,-.59,.16,1.15);
-        view.fillStyle="#211912";
-        view.beginPath();
-        view.moveTo(-.16,.09);
-        view.lineTo(-.09,.17);
-        view.lineTo(-.16,.24);
-        view.lineTo(-.11,.28);
-        view.lineWidth=.023;
-        view.strokeStyle="#231b14";
-        view.stroke();
+      }else if(["portal","sealed","fault"].includes(item.type)){
+        const t=reduced.matches?0:time*.001,locked=item.type==="sealed",gate=item.type==="fault";
+        const hue=locked?25:gate?265:183;
+        view.translate(0,.06);view.scale(.302,.54);
+        const halo=view.createRadialGradient(0,0,.05,0,0,1.05);
+        halo.addColorStop(0,"#040311");halo.addColorStop(.58,"#12102c");
+        halo.addColorStop(.84,"hsla("+hue+",90%,45%,.61)");halo.addColorStop(.93,"hsla("+hue+",92%,76%,.65)");halo.addColorStop(1,"transparent");
+        view.fillStyle=halo;view.fillRect(-1.05,-1.05,2.1,2.1);
+        for(let ring=0;ring<7;ring++){
+          view.beginPath();
+          for(let j=0;j<=96;j++){
+            const a=j*Math.PI/48,r=.95-ring*.09+.025*Math.sin(a*6+ring+t*2)+.024*Math.cos(a*3-t);
+            view.lineTo(Math.cos(a)*r,Math.sin(a)*r);
+          }
+          view.strokeStyle="hsla("+(hue+ring*5)+",90%,79%,"+(.95-ring*.13)+")";
+          view.lineWidth=ring===0?.018:.007;view.stroke();
+        }
+        for(let j=1;j<53;j++){
+          const a=j*27+t*.45,r=.2+.76*((j*13%53)/53);
+          view.fillStyle="hsla("+hue+",90%,85%,.8)";
+          view.fillRect(Math.cos(a)*r,Math.sin(a)*r,j%6?.018:.13,.009);
+        }
+        if(gate||locked){
+          view.strokeStyle=locked?"#ffd9a3":"#e1d5ff";view.lineWidth=.024;
+          view.beginPath();view.moveTo(0,-.36);view.lineTo(.36,0);view.lineTo(0,.36);view.lineTo(-.36,0);view.closePath();view.stroke();
+          view.fillStyle=view.strokeStyle;
+          for(let j=-1;j<=1;j++)view.fillRect(j*.12-.022,-.13,.044,.26);
+        }
       }else if(item.type==="chest"){
         view.fillStyle="#23190f";
         view.fillRect(-.26,.36,.52,.24);
@@ -530,7 +545,7 @@ window.Dungeon = (() => {
     for (const key of visited) {
       const [x,y]=key.split(",").map(Number);
       if(cell(x,y)==="W") continue;
-      map.fillStyle=cell(x,y)==="Q"&&!burned.has(key)&&!(env[key]?.id==="D05"&&!env[key].revealed)?(env[key]?Environment.visual(env[key],obstacles[key]).color:obstacles[key].color):({S:"#c2ae86",C:"#bc9251",R:"#b16a4d",H:"#c68148",L:"#ab8869",Y:"#a96a52",X:"#d6b26e"})[cell(x,y)] ?? "#8d7357";
+      map.fillStyle=cell(x,y)==="Q"&&!burned.has(key)&&!(env[key]?.id==="D05"&&!env[key].revealed)?(env[key]?Environment.visual(env[key],obstacles[key]).color:obstacles[key].color):({O:"#61ffec",Z:"#eda260",G:opened.has("gate")?"#8d7357":"#b980ff",S:"#c2ae86",C:"#bc9251",R:"#b16a4d",H:"#c68148",L:"#ab8869",Y:"#a96a52",X:"#d6b26e"})[cell(x,y)] ?? "#8d7357";
       map.fillRect(x*12+1,y*12+1,10,10);
     }
     for(const key of visited) {

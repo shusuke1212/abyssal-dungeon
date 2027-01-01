@@ -27,13 +27,13 @@ PASS save and resume before trap, consume once, refreeze and retreat
 1 1 70 iron coat
 2 1 70 iron coat
 3 1 70 iron coat
-4 1 54 longsword coat
-5 2 52 longsword mail
+4 1 70 longsword coat
+5 2 78 longsword mail
 6 4 94 longsword mail
 7 4 94 silver mail
 8 4 94 silver pilgrim
 9 4 94 silver pilgrim
-10 4 94 wardblade pilgrim
+10 5 102 wardblade pilgrim
 11 6 110 wardblade pilgrim
 12 6 110 rift pilgrim
 13 6 109 rift woven
@@ -53,8 +53,11 @@ PASS save and resume before trap, consume once, refreeze and retreat
 27 14 114 rift voidmail
 28 14 114 rift rootmail
 29 14 114 rift rootmail
-30 14 114 rift rootmail
+30 15 119 rift rootmail
 PASS final floor reload, second ending, new cycle
+PASS 30 branch floors, 6 portals, digital barriers, save/load, third ending, cycle 3
+PASS level 100 dragon survives four cuts and opens B21
+PASS five digital battle actions
 PASS implant on revisiting B1
 PASS extract, implant, mutation drop
 PASS mutation ratio, stacking, extraction, flee, reload, death, camp list, trap kills, legendary reward
@@ -147,12 +150,12 @@ PASS save and resume before trap, consume once, refreeze and retreat
 2 1 70 iron coat
 3 1 70 iron coat
 4 1 53 longsword coat
-5 2 59 longsword mail
+5 2 78 longsword mail
 6 4 94 longsword mail
 7 4 94 silver mail
 8 4 94 silver pilgrim
 9 4 94 silver pilgrim
-10 4 94 wardblade pilgrim
+10 5 102 wardblade pilgrim
 11 6 110 wardblade pilgrim
 12 6 110 rift pilgrim
 13 6 109 rift woven
@@ -172,9 +175,12 @@ PASS save and resume before trap, consume once, refreeze and retreat
 27 14 114 rift voidmail
 28 14 114 rift rootmail
 29 14 114 rift rootmail
-30 14 114 rift rootmail
+30 15 119 rift rootmail
 PASS no research points spent during all 30 floors and both endings
 PASS final floor reload, second ending, new cycle
+PASS 30 branch floors, 6 portals, digital barriers, save/load, third ending, cycle 3
+PASS level 100 dragon survives four cuts and opens B21
+PASS five digital battle actions
 PASS implant on revisiting B1
 PASS extract, implant, mutation drop
 PASS mutation ratio, stacking, extraction, flee, reload, death, camp list, trap kills, legendary reward
@@ -197,6 +203,9 @@ PASS lab rules, state isolation, unknown/null, cooling, electricity, time, repai
 PASS v4.7 initial conditions, pool freezing, combustion heat, water flow, acceleration, immutable history, 19 operations
 tests/physical-master-test.cjs
 PASS master definitions, all 18 enemies, 28 gear, 21 obstacles, transitions, unknown/null/zero, immutability, spell references
+tests/browser/portals.cjs
+PASS old cycle import and sealed side space
+PASS mobile cycle gate, first portal, research, branch persistence and return
 tests/browser/research-save.cjs
 PASS cancel reset, full refund, single ticket spend, retained mastery after relearning, persistence
 tests/shared-reactions-test.cjs

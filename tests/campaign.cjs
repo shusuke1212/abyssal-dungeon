@@ -90,6 +90,8 @@ async function walk(k){
  for(const {id} of SkillTree.nodes)assert.equal(G.treeAllows(id),false,id);
  assert.ok(!G.treeAllows("ice")&&G.treeAllows("return"));
  SkillTree.learnAll(G.run.learnedSpells);
+ for(const {id,category} of SkillTree.nodes)assert.equal(G.treeAllows(id),category!=="digital",id);
+ G.run.cycle=2;
  for(const {id} of SkillTree.nodes)assert.equal(G.treeAllows(id),true,id);
  G.run.learnedSpells.clear();
  console.log("PASS research required for all 65 nodes");
@@ -311,7 +313,7 @@ async function walk(k){
  first();
  for(let n=0;n<30;n++){
   const r=G.run,f=Chapter.floors[n];
-  if(!process.env.SWORD_ONLY)for(const id of "heat fire weather analyze normalize priority overclock breakLoop reveal deleteClone spoof replace purify resistPoison antidote dry harden detect repair heal".split(" ")){if(!G.researchLeft())break;if(!r.learnedSpells.has(id))assert.ok(SkillTree.learn(id,r.learnedSpells),id);}
+  if(!process.env.SWORD_ONLY)for(const id of "heat fire weather purify heal replace inject resistPoison antidote dry harden detect repair".split(" ")){if(!G.researchLeft())break;if(!r.learnedSpells.has(id))assert.ok(SkillTree.learn(id,r.learnedSpells),id);}
   console.log(n+1,r.level,r.hp,r.weapon,r.armor);
   assert.equal(r.floor,n);
   advance(1250);G.saveGame();const raw=storage.get("abyss.campaign.1");assert.ok(raw);
@@ -342,6 +344,91 @@ async function walk(k){
  first();assert.equal(G.run.deepest,0);
  if(process.env.SWORD_ONLY)console.log("PASS no research points spent during all 30 floors and both endings");
  console.log("PASS final floor reload, second ending, new cycle");
+ // Replay side routes with real movement, combat, menus and saves.
+ assert.equal(G.run.cycle,2);assert.ok(G.researchLeft()>=2);
+ get("start").click();
+ const east={x:12,y:4,dir:1};
+ G.enter(2,"",east);G.inspect();assert.equal(G.run.side,null);assert.equal(G.run.mp,16);
+ assert.ok(G.run.progress[2].seen.has("portal"));assert.ok(!G.run.progress[2].opened.has("portal"));
+ G.run.cycle=2;G.run.level=60;G.run.hp=542;
+ G.run.earned=56;
+ const unlock=id=>{if(G.run.learnedSpells.has(id))return; for(const parent of SkillTree.byId[id].requires)unlock(parent);assert.ok(G.researchLeft()>0);assert.ok(SkillTree.learn(id,G.run.learnedSpells));};
+ for(const id of [...SidePaths.spells.flat(),"replace","unweave","scatter"])unlock(id);
+ let checked=0,sealed=0;
+ for(const [route,[host,opening,levels]] of SidePaths.routes.entries()){
+   G.enter(host,"",east);
+   G.run.mp=140;G.inspect();click("dialogButtons","解析");
+   if(opening!=="analyze")click("dialogButtons",SkillTree.name(opening));
+   click("dialogButtons","分岐 1階へ");
+   for(let n=0;n<levels.length;n++){
+     const f=SidePaths.maps[G.run.side];
+     assert.equal(f.route,route);assert.equal(f.n,n);
+     G.resumeGame(G.encode());assert.equal(D.current(),"S");
+     const todo=[[1,f.map.length-2,[]]],visited=new Set();
+     let steps;
+     for(const [x,y,way] of todo){
+       if(visited.has([x,y].join()))continue;visited.add([x,y].join());
+       if(f.map[y][x]==="X"){steps=way;break;}
+       dirs.forEach(([dx,dy],d)=>{if(!"#Z".includes(f.map[y+dy][x+dx]))todo.push([x+dx,y+dy,way.concat(d)]);});
+     }
+     assert.ok(steps);
+     for(const d of steps){
+       while(D.position().dir!==d)D.turn(1);
+       const t=D.ahead();
+       if(t.tile==="G"){
+         G.inspect();
+         for(const id of SidePaths.spells[f.code])click("dialogButtons",SkillTree.name(id));
+         assert.ok(G.run.rooms[G.run.side].opened.has("gate"));
+       }
+       if(t.tile==="Q"){
+         Arsenal.equip(G.run,G.run.pack.items.find(o=>o.id===(G.run.rooms[G.run.side].environment[t.key].kind==="wood"?"hatchet":"hammer")));
+         G.inspect();first();
+       }
+       await G.move(1);
+       for(let i=0;G.foe;i++){
+         assert.ok(i<15&&G.run.hp>0,[f.name,G.foe.hp,G.foe.glitch,G.run.corruption,G.run.mp,G.run.hp,get("dialogTitle").textContent].join());
+         await G.act(G.foe.glitch?"replace":({gas:"scatter",information:"unweave"})[G.foe.visualConfig.material]||"sword");
+       }
+       if(t.tile!=="X")assert.equal(D.key(),t.key,f.name);
+     }
+     assert.ok(G.run.rooms[G.run.side].opened.has("gate"));
+     if(f.map.join("").includes("Z")){
+       sealed++; const pos=D.position();const y=f.map.findIndex(a=>a.includes("Z")),x=f.map[y].indexOf("Z");
+       const dir=dirs.findIndex(([a,b])=>f.map[y-b]?.[x-a]===".");assert.ok(dir>=0);
+       const near={x:x-dirs[dir][0],y:y-dirs[dir][1],dir};
+       get("modal").hidden=true;G.enter(host,"",near,true);const mp=G.run.mp;G.inspect();await G.move(1);
+       assert.deepEqual(D.position(),near);assert.equal(G.run.mp,mp);assert.match(get("note").textContent,/先に進めない/);
+       G.enter(host,"",pos,true);await G.move(1);
+     }
+     checked++;
+     if(n===levels.length-1){
+       click("dialogButtons","奥の記録を読む");click("dialogButtons","入口へ戻る");
+       assert.deepEqual(D.position(),east);
+     }else click("dialogButtons","次の階へ");
+   }
+ }
+ assert.equal(checked,30);assert.equal(sealed,2);assert.equal(G.run.memories.length,6);
+ G.enter(29,"");G.finish();click("dialogButtons","三人で門を支える");first();
+ assert.equal(G.run.cycle,3);assert.equal(G.run.memories.length,6);assert.equal(Object.keys(G.run.rooms).length,0);
+ console.log("PASS 30 branch floors, 6 portals, digital barriers, save/load, third ending, cycle 3");
+ get("start").click();G.run.level=100;G.run.hp=862;
+ G.enter(19,"",{x:7,y:2,dir:0});
+ await G.beginBattle("dragon",1);
+ assert.equal(G.foe.level,80);
+ for(let i=0;i<4;i++){await G.act("cut");assert.ok(G.foe?.hp>0);}
+ await G.act("cut");assert.equal(G.run.corruption,100);
+ while(G.foe&&G.run.hp>0)await G.act("sword");
+ assert.equal(G.run.ending,"rift");
+ console.log("PASS level 100 dragon survives four cuts and opens B21");
+ get("start").click();G.run.cycle=2;G.run.level=35;G.run.hp=342;
+ G.enter(0,"",{x:1,y:5,dir:1});
+ G.run.learnedSpells=new Set(["analyze","priority","overclock","nullify","deleteClone"]);
+ G.run.mp=64;await G.move(1);await G.act("analyze");assert.ok(G.foe.brittle);
+ await G.act("overclock");assert.ok(G.run.environmentBody.haste>0);
+ G.foe.rapid=2;await G.act("nullify");assert.ok(G.foe.suppressed>0);
+ G.foe.split=true;await G.act("deleteClone");assert.ok(!G.foe.split);
+ await G.act("priority");assert.ok(G.run.pack.practice.priority);
+ console.log("PASS five digital battle actions");
  const originalRandom=Math.random;Math.random=()=>.1;
  get("startThird").click();G.enter(0);await G.beginBattle("goblin",1);assert.ok(!G.foe.glitch);G.run.learnedSpells.add("inject");G.run.bugs=1;await G.act("inject");assert.ok(G.foe.mutated);assert.equal(G.run.bugs,0);console.log("PASS implant on revisiting B1");
  get("startThird").click();await G.beginBattle("errbat",1);assert.ok(G.foe.glitch);await G.act("replace");assert.ok(G.foe.glitch);G.run.learnedSpells.add("replace");G.run.learnedSpells.add("inject");await G.act("replace");assert.equal(G.run.bugs,1);assert.equal(G.foe.glitch,false);await G.act("inject");assert.ok(G.foe.mutated);assert.equal(G.run.bugs,0);await G.act("replace");for(let i=0;i<12&&G.foe;i++)await G.act("sword");assert.equal(G.run.shards,2);console.log("PASS extract, implant, mutation drop");
