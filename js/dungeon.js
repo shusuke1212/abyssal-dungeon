@@ -23,7 +23,7 @@ window.Dungeon = (() => {
     g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,256,256);
     g.setTransform(256/panelHeight,0,0,256/panelHeight,128,-256*panelTop/panelHeight);
     ObstacleArt.draw(g,art,state,time);
-    const axes=mass?[[1,0],[0,1]]:item.state?.axis==='y'?[[0,1]]:[[1,0]];
+    const axes=(mass||item.state?.axis==="cross")?[[1,0],[0,1]]:item.state?.axis==='y'?[[0,1]]:[[1,0]];
     for(let i=0;i<depth.length;i++){
       const lens=(2*(i*2+1)/w-1)*.71,rx=dx-dy*lens,ry=dy+dx*lens;
       const hits=[];
@@ -107,7 +107,7 @@ window.Dungeon = (() => {
     fixtures = [];
     layout.forEach((row, y) => [...row].forEach((tile, x) => {
       if (tile === "S") pose = {x,y,dir:0};
-      const type = {V:"bio",Q:"obstacle",T:"flame", H:"campfire", L:"library", Y:"target", C:"chest", R:"flame", X:"gate", F:"barricade", P:"pillar"}[tile];
+      const type = {V:"bio",Q:"obstacle",T:"flame", H:"campfire", L:"library", Y:"target", C:"chest", R:"flame", X:"gate", P:"pillar"}[tile];
       if (type) fixtures.push({x:x+.5,y:y+.5,type,key:`${x},${y}`,state:tile==="Y"?floor.practiceTarget:tile==="Q"?obstacles[`${x},${y}`]:null});
     }));
     for(const [key,id] of Object.entries(floor.enemies||{})){
@@ -169,7 +169,6 @@ window.Dungeon = (() => {
       return "X";
     }
     if(tile==="Q"&&!burned.has(`${x},${y}`)&&(!env[`${x},${y}`]||Environment.blocked(env[`${x},${y}`]))){visited.add(`${x},${y}`);drawMap();return "obstacle";}
-    if(tile==="F"&&!burned.has(`${x},${y}`)) return "blocked";
     pose.x=x;
     pose.y=y;
     visited.add(`${x},${y}`);
@@ -332,7 +331,7 @@ window.Dungeon = (() => {
         const state=env[item.key],art=state?Environment.visual(state,item.state):item.state;
         if(fixedObstacle(item,state,art,w,horizon,focal,dx,dy,reduced.matches?0:time))continue;
       }
-      const half=["bio","enemy","obstacle"].includes(item.type)?.82:item.type==="flame"?.32:(item.type==="gate"||item.type==="barricade")?.47:.32;
+      const half=["bio","enemy","obstacle"].includes(item.type)?.82:item.type==="flame"?.32:item.type==="gate"?.47:.32;
       const left=Math.max(0,Math.floor((x-unit*half)/2));
       const right=Math.min(depth.length,Math.ceil((x+unit*half)/2));
       if(left>=right) continue;
@@ -433,21 +432,6 @@ window.Dungeon = (() => {
         view.lineWidth=.023;
         view.strokeStyle="#231b14";
         view.stroke();
-      }else if(item.type==="barricade"){
-        if(burned.has(item.key)){
-          view.fillStyle="#77716a";
-          view.beginPath();
-          view.ellipse(0,.59,.23,.038,0,0,Math.PI*2);
-          view.fill();
-        }else{
-          for(let plank=-.38;plank<.4;plank+=.16){
-            view.fillStyle=plank<0?"#624126":"#775232";
-            view.fillRect(plank,-.34,.13,.94);
-          }
-          view.fillStyle="#9c7045";
-          view.fillRect(-.42,-.14,.84,.075);
-          view.fillRect(-.42,.36,.84,.075);
-        }
       }else if(item.type==="chest"){
         view.fillStyle="#23190f";
         view.fillRect(-.26,.36,.52,.24);

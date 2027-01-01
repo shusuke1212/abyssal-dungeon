@@ -477,7 +477,12 @@
       run.pack=A.create(run);
     }
     world.forEach((f,i)=>{
-      for(const [key,o] of Object.entries(f.obstacles||{}))run.progress[i].environment[key]??=newObstacle(o.id);
+      const state=run.progress[i];
+      for(const [key,o] of Object.entries(f.obstacles||{})){
+        const wall=state.environment[key]??=newObstacle(o.id);
+        // Old saves marked cleared wooden fences separately from environmental state.
+        if(o.legacyFence&&state.burned.delete(key))Object.assign(wall,{kind:"ground",burn:0,decay:0});
+      }
     });
     const message="記録を復元した。"+story[Math.floor(run.floor/5)];
     if(save.phase==="loft")ascend(save.pose);
@@ -551,9 +556,10 @@
     run.deepest=Math.max(run.deepest,index);
     if(oldDepth<20&&index>=20) message+=" 崩れた石札に「三重の葬鐘」の術が浮かび、記憶に刻まれた。";
     if(oldDepth<25&&index>=25) message+=" 青い断片から「水鏡の報い」の術を読み取った。";
-    if(!restoring&&floor().restoreBarricades&&record().burned.size){
-      record().burned.clear();
-      message+=" 灰にしたはずの木の柵が、元に戻っている。";
+    const restoreKey=floor().restoreWall;
+    if(!restoring&&restoreKey&&record().environment[restoreKey]?.kind==="ground"){
+      record().environment[restoreKey]=newObstacle(floor().obstacles[restoreKey].id);
+      message+="　木製の壁が元に戻っている。";
     }
     D.reset(floor(),record().map,record().opened,record().burned,spawn,record().environment,record().bio,record().defeated,record().sites??={});
     $("floor").textContent=`B${index+1}F ／ ${chapterNames[Math.floor(index/5)]}`;
@@ -1087,11 +1093,6 @@
       if(record().environment[target])environmentEvent(target,true);
       return;
     }
-    if(tile==="blocked"){
-      S.play("wall");
-      setNote("木の柵が道を塞いでいる。柵の方を向いて［調べる］。");
-      return;
-    }
     if(phase==="camp"){
       if(tile==="X") campsiteGate();
       else{
@@ -1190,27 +1191,6 @@
         },"primary"),...(o.id==="P05"&&!cleared?[command("ファイアアローで燃やす",`魔力 ${spellCost}`,()=>{if(run.mp<spellCost)return;run.mp-=spellCost;record().burned.add(target.key);D.refresh();closeModal();S.play("magic");flash($("effect"),"fire");setNote("木製の壁が灰になった。");renderStats();},"",run.mp<spellCost)]:[]),command("閉じる","",closeModal)
       ]);return;
     }
-    if(target.tile==="F"&&!record().burned.has(target.key)){
-      openModal("BARRICADE","木の柵","古い木の柵が道を塞いでいる。ファイアアローで灰にできそうだ。",[
-        command("ファイアアローで燃やす",`魔力 ${spellCost}`,()=>{
-          if(run.mp<spellCost||record().burned.has(target.key)) return;
-          run.mp-=spellCost;
-          record().burned.add(target.key);
-          D.refresh();
-          closeModal();
-          S.play("magic");
-          flash($("effect"),"fire");
-          setNote("木の柵が灰になり、道が開いた。");
-          renderStats();
-        },"primary",run.mp<spellCost),
-        command("閉じる","",closeModal)
-      ]);
-      return;
-    }
-    if(tile==="F"){
-      setNote("足元に、木の柵だった灰が残っている。");
-      return;
-    }
     if(tile==="C"){
       if(record().opened.has(key)){
         setNote("空の木箱が残っている。");
@@ -1270,7 +1250,7 @@
   function badge(id){
     const img=document.createElement("img");
     const family=gear[id]?.family,icon=icons.indexOf(icons.includes(id)?id:family);
-    img.src=A.ids.includes(id)?"assets/weapons/"+id+".svg":"assets/gear/"+(icon>=0?icon+".webp":family+".svg");img.alt=gear[id]?.name||"";
+    img.src=A.ids.includes(id)?"assets/weapons/"+id+".webp":"assets/gear/"+(icon>=0?icon+".webp":family+".svg");img.alt=gear[id]?.name||"";
     return img;
   }
   function equipment() {

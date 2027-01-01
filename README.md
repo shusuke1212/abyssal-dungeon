@@ -1,6 +1,6 @@
 # abyssal-dungeon
 
-**魔法と剣の深層迷宮**　1.0 RC9.5
+**魔法と剣の深層迷宮**　1.0 RC9.5.2
 
 物性魔法で戦場を作り、武器と罠を組み合わせて地下30階を探索する一人用ブラウザRPGです。スマートフォンの縦画面とPCに対応しています。
 
@@ -26,4 +26,4 @@ python3 -m http.server 8000 --bind 127.0.0.1
 
 Node.js で `node tests/campaign.cjs` を実行すると全章の進行を検証できます。ブラウザ試験には Playwright と Chromium が必要です。Linuxでの野営地の試験例は `CHROMIUM_PATH=/usr/bin/chromium node tests/browser/camp.cjs` です。
 
-武器の個別SVGは `node tools/weapon-art.cjs` で再生成できます。ゲームの起動時には不要です。
+武器96本のアイコンは `assets/weapons/<武器ID>.webp` に256×256ピクセルで保存しています。

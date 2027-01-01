@@ -134,6 +134,32 @@ async function walk(k){
  assert.equal(G.run.pack.practice.cool,71);
  console.log("PASS output tiers, partial freeze, evaporation, MP rounding, battle forecast and one practice per cast");
  get("start").click();
+ for(const [idx,f] of Chapter.floors.entries()){
+   for(const [y,row] of f.map.entries()){
+     assert.ok(!row.includes("F"));
+     for(const [x,tile] of [...row].entries())if(tile==="Q"){
+       const key=x+","+y;
+       assert.ok(f.obstacles[key]&&G.run.progress[idx].environment[key],"B"+(idx+1)+"F "+key);
+     }
+   }
+ }
+ for(const n of [23,28]){
+   get("start").click();G.enter(n,"",{x:2,y:3,dir:1});
+   const wall=()=>G.run.progress[n].environment["3,3"];
+   assert.equal(wall().id,"P05");assert.ok(Environment.blocked(wall()));
+   assert.equal(G.treeAllows("fire"),false);
+   assert.ok(Arsenal.equip(G.run,G.run.pack.items.find(o=>o.id==="hatchet")));
+   G.run.mp=0;G.inspect();click("dialogButtons","樵の手斧で突破");
+   assert.equal(G.run.mp,0);assert.ok(!Environment.blocked(wall()));
+   await G.move(1);assert.equal(D.key(),"3,3");
+   const state=G.run.progress[n];delete state.environment["3,3"];state.burned.add("3,3");
+   G.resumeGame(G.encode());assert.equal(D.key(),"3,3");assert.equal(wall().kind,"ground");
+   assert.ok(!G.run.progress[n].burned.has("3,3"));
+   G.resumeGame(G.encode());assert.equal(wall().kind,"ground");
+   G.enter(n,"");assert.equal(Environment.blocked(wall()),n===28);
+ }
+ console.log("PASS all 30 floors use environment obstacles, B24/B29 zero MP, old cleared tiles, B29 re-entry");
+ get("start").click();
  // RC4-shaped save with neither armory fixtures nor starter weapons.
  delete G.run.pack;
  for(const id of ["knife","hatchet","hammer"])G.run.loot.delete(id);

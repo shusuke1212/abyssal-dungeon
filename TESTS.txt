@@ -3,7 +3,7 @@ PASS 96 unique weapons, 65 graph nodes, proficiency thresholds, duplicate IDs, p
 tests/browser/arsenal.cjs
 PASS weapon change, cooling and thermal shock
 tests/browser/artwork.cjs
-PASS 96 decoded, visually distinct SVGs
+PASS 96 decoded, visually distinct WebPs
 tests/bio-combat-test.cjs
 PASS all 2160 generated combat profiles, CTB, independent contributions and deterministic enemy action/MP exhaustion
 tests/bio-master-test.cjs
@@ -16,6 +16,7 @@ tests/campaign.cjs
 PASS research required for all 65 nodes
 PASS full bag, cancel swap, protected spare retained, new weapon equipped in spare slot
 PASS output tiers, partial freeze, evaporation, MP rounding, battle forecast and one practice per cast
+PASS all 30 floors use environment obstacles, B24/B29 zero MP, old cleared tiles, B29 re-entry
 PASS corrosion and hammer
 PASS immunity costs no MP or turn, counter-spells, forecast, research and return cost
 PASS six alternate routes to stairs
@@ -130,6 +131,7 @@ tests/no-research.cjs
 PASS research required for all 65 nodes
 PASS full bag, cancel swap, protected spare retained, new weapon equipped in spare slot
 PASS output tiers, partial freeze, evaporation, MP rounding, battle forecast and one practice per cast
+PASS all 30 floors use environment obstacles, B24/B29 zero MP, old cleared tiles, B29 re-entry
 PASS corrosion and hammer
 PASS immunity costs no MP or turn, counter-spells, forecast, research and return cost
 PASS six alternate routes to stairs
@@ -215,9 +217,7 @@ tests/browser/storage.cjs
 PASS duplicate purchase, naming, locked sale/discard, vault, save/reload, confirmation, collection and mobile/desktop widths
 tests/browser/tactics.cjs
 PASS mobile targeting, armor corrosion, field spell and hammer signature
+tests/browser/walls.cjs
+PASS B24 and B29 from west and north: old save without wall data, research lock, axe and passage
 tests/world-clock-test.cjs
 PASS fixed time steps, catch-up, background pause, reset, clock format
-
-Additional migration check with pre-forge RC9 (725b523) save
-PASS RC9 save load and re-save { x: 4, y: 6, dir: 0 }
-PASS spell names, old search aliases, library, research and battle buttons at 320 / 390 / 430

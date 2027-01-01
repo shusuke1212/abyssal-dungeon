@@ -4,7 +4,7 @@ window.Chapter = {
   floors: [
     {
       name:"石門の回廊",
-      map:["#########","#...#..X#","#.###.#.#","#.EFC.#.#","#.###.#.#","#.E....T#","#.#####.#","#S......#","#########"],
+      map:["#########","#...#..X#","#.###.#.#","#.E.C.#.#","#.###.#.#","#.E....T#","#.#####.#","#S......#","#########"],
       enemies:{"2,5":"goblin","2,3":"goblin"},
       treasure:{"4,3":"broadsword"}
     },
@@ -152,7 +152,7 @@ window.Chapter = {
     },
     {
       name:"黒い反響",digital:5,
-      map:["#########","#.E...WX#","#.#.#.#.#","#C.F.E..#","#.#.#.#.#","#..T#.#.#","#.#.#.#.#","#S#...T.#","#########"],
+      map:["#########","#.E...WX#","#.#.#.#.#","#C.Q.E..#","#.#.#.#.#","#..T#.#.#","#.#.#.#.#","#S#...T.#","#########"],
       enemies:{"5,3":"blacksignal","2,1":"wraith"},treasure:{"1,3":"shard"},
       incident:{"6,1":"門には二つの影がある。『無傷の者には開かない』と、内側の影が囁いた。"}
     },
@@ -181,8 +181,8 @@ window.Chapter = {
       incident:{"2,4":"［参照先なし］。文字の奥から、途切れた回廊が続く。"}
     },
     {
-      name:"復元待ちの石門",digital:6,restoreBarricades:true,
-      map:["#########","#.E...WX#","#.#.#.#.#","#C.F.E..#","#.#.#.#.#","#..T#.#.#","#.#.#.#.#","#S#...T.#","#########"],
+      name:"復元待ちの石門",digital:6,restoreWall:"3,3",
+      map:["#########","#.E...WX#","#.#.#.#.#","#C.Q.E..#","#.#.#.#.#","#..T#.#.#","#.#.#.#.#","#S#...T.#","#########"],
       enemies:{"5,3":"blacksignal","2,1":"wraith"},treasure:{"1,3":"shard"},
       incident:{"6,1":"石門と同じ形の扉だ。取っ手のあった場所に、点滅しないカーソルだけがある。"}
     },
@@ -251,8 +251,6 @@ window.Chapter = {
  groups.forEach((group,index)=>{
  const floor=window.Chapter.floors[index];
  const rows=floor.map.map(r=>r.split(""));
- // Relocate the original wooden barricade to the test gallery.
- if(index===0) rows[3][3]=".";
  rows[8][1]=".";
  const obstacles={};
  for(let y=9;y<=9+Math.ceil(group.length/4)*2;y++) rows.push(("#.......#").split(""));
@@ -264,4 +262,8 @@ window.Chapter = {
  rows.push("#########".split(""));
  floor.map=rows.map(r=>r.join("")); floor.obstacles=obstacles;
  });
+ const wood=Object.values(window.Chapter.floors[0].obstacles).find(o=>o.id==="P05");
+ for(const index of [23,28]){
+   window.Chapter.floors[index].obstacles={"3,3":{...wood,axis:"cross",legacyFence:true}};
+ }
 }

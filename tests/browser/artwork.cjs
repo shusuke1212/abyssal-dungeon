@@ -17,7 +17,7 @@ try{browser=await chromium.launch({headless:true,executablePath:process.env.CHRO
      const root=document.querySelector('#art');
      root.style='display:grid;grid-template-columns:repeat(12,120px);position:fixed;inset:0;background:#121018';
      const pixels=await Promise.all(Arsenal.ids.map(async id=>{
-       const img=new Image(120,120);img.src='assets/weapons/'+id+'.svg';root.append(img);
+       const img=new Image(120,120);img.src='assets/weapons/'+id+'.webp';root.append(img);
        await img.decode();if(img.naturalWidth!==256)throw Error(id);
        const canvas=document.createElement('canvas');canvas.width=canvas.height=96;
        canvas.getContext('2d').drawImage(img,0,0,96,96);
@@ -27,6 +27,6 @@ try{browser=await chromium.launch({headless:true,executablePath:process.env.CHRO
    });
    assert.equal(report,96);
    await page.screenshot({path:'/tmp/rc95-weapons.png'});
-   console.log('PASS 96 decoded, visually distinct SVGs');
+   console.log('PASS 96 decoded, visually distinct WebPs');
  }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});
