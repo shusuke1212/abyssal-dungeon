@@ -18,7 +18,7 @@
  for(const key of Object.keys(colors)){if(['gap','D02'].includes(key))continue;const img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=c.height=SIZE;const g=c.getContext('2d'); // Crop only the material-dominated central foreground, not the scene edges.
  const sx=img.width*.28,sy=img.height*.48,sw=img.width*.44,sh=img.height*.47;g.drawImage(img,sx,sy,sw,sh,0,0,SIZE,SIZE);images.set(key,g.getImageData(0,0,SIZE,SIZE).data);};img.src=key==='normal'?'assets/crypt2.webp':'assets/obstacles/'+key+'.webp';}}
  let buffer=null;
- function draw(g,w,h,horizon,focal,camera,dx,dy,env,burned,digital,time,upper){
+ function draw(g,w,h,horizon,focal,camera,dx,dy,env,burned,digital,time,upper,lights=[]){
  const top=Math.max(0,Math.floor(horizon)+1),rows=h-top;if(rows<=0)return;
  if(!buffer||buffer.width!==w||buffer.height!==rows)buffer=g.createImageData(w,rows);
  const data=buffer.data, tiles=new Map(), contacts=new Map();for(const [key,s] of Object.entries(env)){if(burned.has(key))continue;const m=material(s);if(!s.resolved&&['wood','metal','plant','icewall','rock','rubble'].includes(s.kind))contacts.set(key,s.kind);if(m!=='normal')tiles.set(key,{m,s,tex:images.get(m),color:colors[m]});}
@@ -36,6 +36,10 @@
  if(tile?.s.electric||m==='charged'){if(Math.abs(Math.sin(u*24+v*12+Math.sin(v*45)*2+time/180))<.045){r=165;b=219;c=255;}}
  const edge=Math.min(u,1-u,v,1-v), seam=edge<Math.min(.045,Math.max(.009,step*.65))?.52:1;
  const shadow=contact ? 1-.38*Math.max(0,1-((u-.5)/.48)**2-((v-.5)/.40)**2)**2 : 1;
+ if(m==='normal')for(const [lx,ly] of lights){
+   const f=Math.max(0,1-((wx-lx)**2+(wy-ly)**2)/4)**2;
+   r+=f*(digital?8:44);b+=f*24;c+=f*(digital?36:8);
+ }
  const l=light*seam*shadow*(m==='seal'?1.85:m==='lava'?1.5:1);const p=(j*w+x)*4;data[p]=r*l;data[p+1]=b*l;data[p+2]=c*l;data[p+3]=255;
  }}g.putImageData(buffer,0,top);
  }

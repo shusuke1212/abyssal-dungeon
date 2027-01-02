@@ -58,12 +58,16 @@
     return {map:new Set(),opened:new Set(),seen:new Set(),defeated:new Set(),rested:new Set(),burned:new Set(),
       environment:Object.fromEntries(Object.entries(f.obstacles).map(([k,o])=>[k,newObstacle(o.id)])),bio:{},sites:{},step:0};
   }
+  function remainingFaults(f,r){
+    const left=Object.keys(f.faults).filter(k=>!r.opened.has(paths.gateKey(f,k)));
+    return left.length?"残りのゆがみ "+left.length+"か所。必要な魔法は"+[...new Set(left.flatMap(k=>paths.spells[f.faults[k]]))].map(spellName).join("、")+"。":"ゆがみはすべて消えた。";
+  }
   function visitRoom(index){
     closeModal();
     run.side=index;
     const f=floor();
     run.rooms[index]??=newRoom(f);
-    enter(f.host,"紫のゆがみを調べよう。"+paths.hints[f.code]);
+    enter(f.host,remainingFaults(f,record()));
   }
   function backToPortal(){
     closeModal();
@@ -74,7 +78,7 @@
   function pathMenu(atExit=false){
     const f=floor(),a=paths.routes[f.route],r=record(),last=f.n===a[2].length-1;
     const rewardText=last&&!r.finished?"研究点と武器を受け取る":"";
-    openModal("PATH",f.name,paths.hints[f.code]+"\n"+(r.opened.has("gate")?"通路は開いている。":"必要な魔法　"+paths.spells[f.code].map(spellName).join("・"))+"\n拾い残した武器 "+(r.left?.length||0)+"本。戻ってから再訪できます。",[
+    openModal("PATH",f.name,remainingFaults(f,r)+"\n拾い残した武器 "+(r.left?.length||0)+"本。戻ってから再訪できます。",[
       ...(atExit===true||D.ahead().tile==="X"||r.finished?[command(last?"奥の記録を読む":"次の階へ",rewardText,()=>{
         if(!r.finished){
           r.finished=true;
@@ -118,7 +122,7 @@
       options.push(pathSpell(id,()=>{
         r.seen.add("analyzed");
         if(id===a[1])r.opened.add("portal");
-        portalMenu();
+        D.refresh();portalMenu();
       }));
     }
     options.push(command("閉じる","",closeModal));
@@ -137,40 +141,50 @@
       record().map.add(key);D.drawMap();
       setNote("向こうにも通路がある。解析しても、こちら側からつなぐ場所が見つからない。今は先に進めない。");return true;
     }
-    if(tile!=="G"||record().opened.has("gate"))return false;
-    const f=floor(),r=record(),code=f.code,id="D"+String(code).padStart(2,"0");
+    if(tile!=="G")return false;
+    const f=floor(),r=record(),flag=paths.gateKey(f,key);
+    if(r.opened.has(flag))return false;
+    if(run.cycle<2&&!trialStart){
+      r.map.add(key);D.drawMap();
+      setNote("通路の先がゆがんでいる。今の魔法では通れない。別の道から先へ進もう。");return true;
+    }
+    const code=f.faults[key],id="D"+String(code).padStart(2,"0");
     r.map.add(key);D.drawMap();
     if(walk){
-      if(code===6||code===9){
+      if(inSide()&&(code===6||code===9)){
         D.relocate("1,"+(f.map.length-2));D.distort();D.refresh();render();
-        setNote("入口に戻された。次はゆがみの手前で［空間を調べる］を使おう。");return true;
+        setNote("入口に戻された。次はゆがみの手前で［調べる］を使おう。");return true;
       }
       if(code===7||code===14){
-        D.turn(2);render();setNote("向きが逆になった。正面から［空間を調べる］で空間を安定させよう。");return true;
+        D.turn(2);render();setNote("向きが逆になった。正面から［調べる］で空間を安定させよう。");return true;
       }
-      if(code===11){dp().changed=1;setNote("腕に力が入らない。［空間を調べる］からリストアで戻せる。");renderStats();return true;}
+      if(code===11){dp().changed=1;setNote("腕に力が入らない。［調べる］からリストアで戻せる。");renderStats();return true;}
       if(code===3){run.corruption=Math.min(corruptionMax(),run.corruption+4);run.hp=Math.max(1,run.hp-5);renderStats();}
-      if(code===12){r.copies=2;setNote("通路の奥で敵が二体増えた。［空間を調べる］で複製を消せる。");return true;}
+      if(code===12){r.copies=2;setNote("通路の奥で敵が二体増えた。［調べる］で複製を消せる。");return true;}
     }
-    const sequence=paths.spells[code],spell=sequence[r.step];
+    const sequence=paths.spells[code];
+    // Legacy saves kept a single step for the original branch gate.
+    const step=flag==="gate"?r.step:r.seen.has(flag+":first")?1:0;
+    const spell=sequence[step];
     const clear=()=>{
       if(code===11)dp().changed=0;
       if(code===12&&!r.keepCopies)r.copies=0;
-      r.opened.add("gate");closeModal();D.refresh();
+      r.opened.add(flag);closeModal();D.refresh();
       setNote("ゆがみが消えた。奥の通路を進める。");render();
     };
     const options=[pathSpell(spell,()=>{
-      if(++r.step===sequence.length)clear();else anomaly(tile,key);
+      if(flag==="gate")r.step=step+1;
+      if(step+1===sequence.length)clear();
+      else{r.seen.add(flag+":first");anomaly(tile,key);}
     })];
     if(code===11&&dp().changed)options.push(pathSpell("restore",()=>{dp().changed=0;clear();}));
-    if(code===2&&treeAllows("cool"))options.push(pathSpell("cool",clear));
     if(code===12)options.push(command("複製を引き受ける","この先の敵が3体に増える。",()=>{r.keepCopies=true;r.copies=2;clear();}));
     if(code===8||code===13)options.push(command("動き出すのを待つ","時間の流れが戻る代わりに、次の敵が先に動く。",()=>{r.late=true;clear();}));
     if(code===3||code===10)options.push(command("傷を覚悟で通る","最大生命の30％と残り魔力の半分を失う。",()=>{
       run.hp-=Math.ceil(hpMax()*.3);run.mp=Math.floor(run.mp/2);clear();
     },"",run.hp<=Math.ceil(hpMax()*.3)));
     options.push(command("離れる","",closeModal));
-    openModal("PATH",Environment.names[id],paths.hints[code]+"\n"+(code===2?"縁の水を凍らせて渡ることもできる。\n":"")+"必要な魔法　"+sequence.slice(r.step).map(spellName).join(" → "),options);
+    openModal("PATH",Environment.names[id],paths.hints[code]+"\n"+"必要な魔法　"+sequence.slice(step).map(spellName).join(" → "),options);
     return true;
   }
   const digitalHere=()=>phase==="explore"?record().environment[D.key()]:null;
@@ -457,7 +471,7 @@
       obstacles[key]={...Object.values(galleries[0].obstacles).find(o=>o.id===id),id,axis:"x"};
     }
     return {...f,obstacles,map:[...f.map.slice(0,8),"#Q#####Q#","#.C.....#","#########"],treasure:{...f.treasure,"2,9":reward}};
-  }).map(paths.extend);
+  }).map(paths.expand);
   const memories=[
     "古い匙の柄に、小さな傷が三本。ミナは野営のたびに三人分の皿を並べた。",
     "濡れた紙に道順が残る。最後の曲がり角だけ、左利きのレンが書き足した。",
@@ -638,7 +652,7 @@
         if(o.legacyFence&&state.burned.delete(key))Object.assign(wall,{kind:"ground",burn:0,decay:0});
       }
     });
-    const message="記録を復元した。"+(inSide()?paths.hints[floor().code]:story[Math.floor(run.floor/5)]);
+    const message="記録を復元した。"+(inSide()?remainingFaults(floor(),record()):story[Math.floor(run.floor/5)]);
     if(save.phase==="loft")ascend(save.pose);
     else if(save.phase==="camp"){
       phase="camp";facility=null;selectedPlace=0;
@@ -700,7 +714,7 @@
       return;
     }
     run.pack=A.create(run);
-    enter(0,"松明の灯る石門を背に、迷宮へ踏み出す。");initializing=false;
+    enter(0,"薄明かりに浮かぶ石門を背に、迷宮へ踏み出す。");initializing=false;
   }
   function enter(index,message,spawn,restoring=false) {
     if(initiative&&!restoring)run.conditionCarry=CTB.carry(initiative);
@@ -716,7 +730,13 @@
       record().environment[restoreKey]=newObstacle(floor().obstacles[restoreKey].id);
       message+="　木製の壁が元に戻っている。";
     }
-    D.reset(floor(),record().map,record().opened,record().burned,spawn,record().environment,record().bio,record().defeated,record().sites??={});
+    if(restoring&&spawn&&floor().faults){
+      const key=spawn.x+","+spawn.y;
+      if(floor().faults[key])record().opened.add(paths.gateKey(floor(),key));
+    }
+    D.reset(floor(),record().map,record().opened,record().burned,spawn,record().environment,record().bio,record().defeated,record().sites??={},record().rested,{
+      up:!developer&&!inSide()&&index<20, first:run.cycle===1&&!trialStart, seen:record().seen
+    });
     $("floor").textContent=`B${index+1}F ／ ${chapterNames[Math.floor(index/5)]}`;
     updatePlace();
     document.querySelector(".game").classList.toggle("overflow",inVoid());
@@ -737,7 +757,8 @@
       if(index%5===0)message=story[index/5];
       if(index===20||index===25)message+="　「"+spellName(index===20?"echo":"mirror")+"」が使えるようになった。";
       if(index===1)message="左の壁を通れないときは北側から回り込める。";
-      if(index===19||index===29){
+      if((index===19||index===29)&&!record().seen.has("riftGift")){
+        record().seen.add("riftGift");
         A.equip(run,receive("rift"));
         message=index===19?"欠刻の剣を装備した。竜を倒す前に欠刻で汚染を100まで上げると、閉鎖領域が開く。":"欠刻の剣を装備した。六手耐え、欠刻で三度割り込もう。";
       }
@@ -746,6 +767,7 @@
     }
     if(!developer&&!initializing&&index%5===0&&!record().opened.has("2,9"))message+="　南に武器庫。東端の入口は"+({P05:"手斧",P07:"手斧",P08:"戦槌"})[floor().obstacles["7,8"].id]+"で開く。";
     if(!developer&&floor().route!=null)message+="　東の脇道から光が漏れている。";
+    if(!restoring&&index===20&&oldDepth<20)message="振り返ると、さっきくぐった扉は消えていた。　"+message;
     note=message;
     render();
   }
@@ -1122,6 +1144,7 @@
     $("objective").textContent=fighting?(encounterIntro?"敵と遭遇":busy?"戦闘中":`敵の予兆　${upcoming()}`)
       : phase==="camp"?"石門の野営地"
       : run.floor===4?"祭室の魔獣を討つ":run.floor===9?"石工の祭室を抜ける":run.floor===14?"欠番の間を抜ける":run.floor===19?"竜の実行領域を抜ける":run.floor===24?"門番の条件を見極める":run.floor===29?"消去処理に割り込む":"下り階段を探す";
+    if(facingUp())$("objective").textContent=run.floor?"上り階段 ／ B"+run.floor+"Fへ":"野営地への石門";
     if(!developer&&phase==="camp")$("objective").textContent="石門の野営地 ／ "+run.cycle+"周目";
     if(fighting&&initiative&&!busy) $("objective").textContent=`あなたの手番 ／ 敵の予兆 ${upcoming()}`;
     if(enemy?.practice) $("objective").textContent=`試射　ターン ${enemy.turn+1}${busy?" ／ 行動中":""}`;
@@ -1182,7 +1205,7 @@
       choices.push(command(a.ordered?"指示済み":"仲間に指示","盾 "+a.shield+" ／ 祈 "+a.mana+(a.cover?" ／ 庇護中":""),support,"link-order",busy||a.ordered));
     }
     if(phase==="explore"&&inSide()){
-      if(D.ahead().tile==="G"&&!record().opened.has("gate"))$("hint").textContent="正面のゆがみを調べよう。踏み込むと危険。";
+      if(D.ahead().tile==="G"&&!record().opened.has(paths.gateKey(floor(),D.ahead().key)))$("hint").textContent="正面のゆがみを調べよう。踏み込むと危険。";
       if(D.ahead().tile==="Z")$("hint").textContent="琥珀色の光が揺れている。";
       $("objective").textContent=floor().name;
       showRoute("分岐を移動",()=>pathMenu());
@@ -1301,6 +1324,7 @@
     const altered=Digital.movement(ds,p,direction);direction=altered.direction;
     if(altered.turn){D.turn(altered.turn);setNote("進もうとしたら、違う方向を向いてしまった。");return;}
     const fromEntrance=D.current()==="S";
+    if(direction===1&&facingUp()){setNote("上り階段だ。［調べる］で戻れる。");return;}
     let tile=D.step(direction);
     if(altered.distance===2&&tile==="."){D.relocate(D.key());tile=D.step(direction)||tile;}
     if(tile===null) return;
@@ -1388,12 +1412,30 @@
       await beginBattle(id,direction,true);
     }
   }
+  function facingUp(){
+    return !developer&&phase==="explore"&&!inSide()&&run.floor<20&&D.current()==="S"&&D.position().dir===3;
+  }
+  function upstairs(){
+    const index=run.floor-1,rows=floors[index].map;
+    const y=rows.findIndex(row=>row.includes("X")),x=rows[y].indexOf("X");
+    // The landing faces the down staircase. Prefer plain ground over a seam.
+    const spawn=[[0,1],[-1,0],[0,-1],[1,0]].map(([a,b],dir)=>({x:x+a,y:y+b,dir}))
+      .find(p=>".TBW".includes(rows[p.y]?.[p.x]));
+    openModal("STAIRWAY","上り階段","B"+(index+1)+"Fへ戻りますか？",[
+      command("階段を上る","",()=>{
+        closeModal();S.play("step");
+        enter(index,"石段を上った。",spawn,true);
+        if(!trialStart)saveGame(slot+".auto");
+      },"primary"),command("この階に残る","",closeModal)
+    ]);
+  }
   function contextLabel(){
     if(developer||phase!=="explore")return "調べる";
+    if(facingUp())return run.floor?"上の階へ戻る":"野営地へ戻る";
     const t=D.current(),front=D.ahead().tile;
     if(t==="C"&&!record().opened.has(D.key()))return "宝箱を開ける";
     if(t==="R"&&!record().rested.has(D.key())&&(!inVoid()||inSide()))return "休む";
-    if(front==="O"||front==="Z"||(front==="G"&&!record().opened.has("gate")))return "空間を調べる";
+    if(front==="O"||front==="Z"||(front==="G"&&!record().opened.has(paths.gateKey(floor(),D.ahead().key))))return "空間を調べる";
     if(encounterAhead())return "罠を仕込む";
     if(t==="S"&&run.floor===0&&front!=="Q")return "野営地へ戻る";
     return front==="Q"?"障害物を調べる":front==="X"?"階段を調べる":"調べる";
@@ -1403,7 +1445,7 @@
     b.onclick=()=>{if(!busy&&$("modal").hidden)action();};
   }
   function inspect(){
-    if(!developer&&phase==="explore"&&towerFloor()&&D.current()==="S"&&!busy&&D.ready()){
+    if(!facingUp()&&!developer&&phase==="explore"&&towerFloor()&&D.current()==="S"&&!busy&&D.ready()){
       openModal("ROUTE","行き先を選ぶ","",[
         command("星見の回廊","",stairs),
         command(contextLabel(),"",()=>{closeModal();inspectHere();}),
@@ -1418,6 +1460,7 @@
     if(Digital.stopped(digitalHere(),dp()))return;
     const key=D.key(), tile=D.current();
     if(phase==="loft"){if(D.ahead().tile==="X")loftMove("X");else setNote("床を踏む順序は "+sequence()+"。");return;}
+    if(facingUp()&&run.floor)return upstairs();
     const floorAction=!developer&&((tile==="C"&&!record().opened.has(key))||
       (tile==="R"&&!record().rested.has(key)&&(!inVoid()||inSide())));
     if(!floorAction&&anomaly(D.ahead().tile,D.ahead().key))return;
@@ -1449,7 +1492,7 @@
       const id=floor().treasure[key];
       const duplicate=id==="rift"&&run.loot.has(id);
       const pickup=gear[id]?.type==="weapon"&&!developer&&!duplicate?receive(id):null;
-      const extra=developer?"":reward(inSide()?2:key==="2,9"?1:0);
+      const extra=developer?"":reward(inSide()||D.position().y>floor().wing?2:key==="2,9"?1:0);
       if(gear[id]?.type==="weapon"&&!developer&&!pickup&&!duplicate){
         setNote(gear[id].name+"は［装備］から交換できます。"+extra);return;
       }
@@ -1482,7 +1525,7 @@
       return;
     }
     if(tile==="R"&&(!inVoid()||inSide())&&!record().rested.has(key)){
-      record().rested.add(key);
+      record().rested.add(key);D.refresh();
       const hp=run.hp,mp=run.mp;
       run.hp=Math.min(hpMax(),hp+28);
       run.mp=Math.min(mpMax(),mp+7);
@@ -1492,7 +1535,7 @@
       return;
     }
     setNote(tile==="P"?"角の欠けた石柱。腰の高さに、爪で引いたような傷がある。"
-      :tile==="R"?"灰の下に火は残っていない。":"湿った石壁に、松明の影が揺れている。");
+      :tile==="R"?"灰の下に火は残っていない。":"湿った石壁が、かすかに光っている。");
   }
   const icons="iron coat broadsword leather longsword mail silver pilgrim wardblade rift woven seamblade tracecoat bitblade runeplate voidmail trialdagger trialgreatsword rootmail tonic shard bug knife hatchet hammer lance staff pick trident frostaxe sickle".split(" ");
   function badge(id){
@@ -2797,13 +2840,13 @@ ${spell.effect}`,[
     const rift=run.ending==="rift";
     if(!rift)record().defeated.delete(bosses[19]);
     openModal(rift?"B21F ／ UNINDEXED":"CHAPTER IV COMPLETE",rift?"存在しない階段":"竜の実行領域 踏破",
-      rift?"竜が消えたあとも、青い格子だけが残った。壁の向こうから、二十一階へ降りる階段がせり出してくる。"
+      rift?"竜が消えたあとも、青い格子だけが残った。扉の向こうから風が吹いてくる。\nこの先は階段で引き返せません。"
         :"青い格子は順に消え、竜のいた場所に石壁が戻った。石門から戻れば再戦できる。欠刻の剣を装備し、汚染100で竜を倒そう。",[
         ...(rift?[command("存在しない階段を降りる","B21F ／ 生命・魔力を引き継ぐ",()=>{
           run.corruption=100;
           closeModal();
           enter(20,"階段を降りた瞬間、石門の方角が分からなくなった。");
-        },"primary")]:[]),
+        },"primary"),command("引き返す","B20Fに残る",()=>{closeModal();busy=false;render();})]:[]),
         command("野営地へ戻る","探索を続ける",()=>{closeModal();camp("石門の野営地に戻った。");},rift?"":"primary"),
         command("タイトルへ","",title)
       ]);

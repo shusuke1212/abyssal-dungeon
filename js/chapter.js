@@ -93,7 +93,7 @@ window.Chapter = {
       map:["#########","#.E...TX#","#.#.###.#","#C...E..#","#.###.#.#","#..W#.#R#","#.#.#.#.#","#S#...T.#","#########"],
       enemies:{"5,3":"hollow","2,1":"errbat"},
       treasure:{"1,3":"seamblade"},
-      incident:{"3,5":"壁を抜けた瞬間、松明の影がこちらに追いついた。"}
+      incident:{"3,5":"壁を抜けた瞬間、自分の影がこちらに追いついた。"}
     },
     {
       name:"欠番の間",unstable:true,
@@ -118,7 +118,7 @@ window.Chapter = {
       name:"欠落した聖堂",digital:2,
       map:["#########","#..T...X#","#.#.#.#.#","#C#....E#","#.#.###.#","#.E...T.#","###.#.#.#","#S..#R..#","#########"],
       enemies:{"2,5":"bugling","7,3":"malware"},treasure:{"1,3":"tonic"},
-      incident:{"3,1":"松明の火が止まった。音だけが一拍先に進む。"}
+      incident:{"3,1":"壁を照らす光が止まった。音だけが一拍先に進む。"}
     },
     {
       name:"復旧待ちの橋",digital:2,
@@ -294,6 +294,63 @@ window.SidePaths=(()=>{
    return {...f,map:rows.map(a=>a.join("")),route:r,treasure:{...f.treasure,"11,6":"tonic"},
      obstacles:{...f.obstacles,"10,4":{...wall,id,axis:"x"}}};
  }
+ // Derive the span from the final map. A junction needs a solid object.
+ function orient(f){
+   const obstacles={};
+   for(const [key,o] of Object.entries(f.obstacles||{})){
+     const [x,y]=key.split(",").map(Number),m=f.map;
+     if(!["P05","P06","P07","P20","D01","D05"].includes(o.id)){
+       obstacles[key]={...o,axis:"cross"};continue;
+     }
+     const axis=m[y][x-1]==="#"&&m[y][x+1]==="#"?"x":
+       m[y-1]?.[x]==="#"&&m[y+1]?.[x]==="#"?"y":null;
+     if(!axis&&o.id!=="P05")throw Error("Invalid obstacle site "+key);
+     obstacles[key]={...o,axis:axis||"box"};
+   }
+   return {...f,obstacles};
+ }
+ // Preserve the original hall, exits and save coordinates. Single entrances
+ // make these optional wings safe to ignore on the first trip.
+ function expand(f,i){
+   f=extend(f,i);
+   if(i<10)return orient(f);
+   const deep=i>=19, width=Math.max(...f.map.map(row=>row.length),deep?15:9);
+   const rows=f.map.map(row=>[...row.padEnd(width,"#")]);
+   const start=rows.length-1, height=deep?13:5;
+   const treasure={...f.treasure}, faults={};
+   const possible=[1,3,5,7].filter(x=>".ST".includes(rows[start-1][x]));
+   const x=possible[(i*7)%possible.length];
+   if(x===undefined)throw Error("Missing entrance B"+(i+1));
+   for(let j=0;j<height;j++)rows.push(Array(width).fill("#"));
+   const codes=[4,5,7,14,15,1,9,6,11];
+   const gate=(u,v,n)=>{rows[v][u]="G";faults[u+","+v]=codes[n%codes.length];};
+   gate(x,start,i);
+   // Fixed layouts with a different arrangement of junctions per floor.
+   const ends=[];
+   let seed=(i+11)*711;
+   function carve(u,v,path){
+     rows[v][u]=".";
+     const dirs=[[2,0],[0,2],[-2,0],[0,-2]];
+     let leaf=true;
+     while(dirs.length){
+       seed=(Math.imul(1664525,seed)+1013904223)>>>0;
+       const [a,b]=dirs.splice(seed%dirs.length,1)[0];
+       if(v+b<=start||v+b>=rows.length-1||u+a>=width-1||rows[v+b]?.[u+a]!=="#")continue;
+       rows[v+b/2][u+a/2]=".";leaf=false;
+       carve(u+a,v+b,path.concat([[u+a/2,v+b/2],[u+a,v+b]]));
+     }
+     if(leaf)ends.push(path);
+   }
+   carve(x,start+1,[[x,start+1]]);
+   ends.sort((a,b)=>b.length-a.length);
+   const longest=ends[0];
+   if(deep)gate(...longest[Math.floor(longest.length*(.38+.08*(i%4)))],i+3);
+   const loot=[longest.at(-1)];
+   if(deep)loot.push(ends[1]?.at(-1)||longest[Math.floor(longest.length*.22)]);
+   for(const [u,v] of loot){rows[v][u]="C";treasure[u+","+v]=deep?"shard":"tonic";}
+   return orient({...f,map:rows.map(row=>row.join("")),treasure,faults,wing:start});
+ }
+ function gateKey(f,key){return f.gate===key?"gate":"gate:"+key;}
  function make(r,n){
    const [host,,levels]=routes[r],w=11+2*((n+r)%4),h=11+2*(n%3);
    let seed=181+host*123+n*931;
@@ -330,9 +387,22 @@ window.SidePaths=(()=>{
      const [x,y]=path.find(([x,y],j)=>j>1&&j<path.length-2&&(x===1||x===w-2||y===1||y===h-2)&&grid[y][x]===".");
      put([x===1?0:x===w-2?w-1:x,y===1&&x!==1&&x!==w-2?0:y===h-2&&x!==1&&x!==w-2?h-1:y],"Z");
    }
-   return {host,n,route:r,gate:String(gate),code:levels[n],tier:r,name:"B"+(host+1)+"F 分岐　"+(n+1)+" / "+levels.length,
-     map:grid.map(a=>a.join("")),enemies,treasure,obstacles};
+   // Keep the original gate key for pre-1.3 saves. Each extra seal has
+   // its own progress, including the intermediate step of a two-spell lock.
+   const code=levels[n],faults={[gate]:code};
+   const choices=[[4,5,1],[6,7],[14,11],[9,6,13],[15,11],[15,4,14]][r];
+   const add=(fraction,offset)=>{
+     const spot=path.filter(([x,y])=>grid[y][x]==="."&&
+       !Object.keys(faults).some(k=>{const [a,b]=k.split(",").map(Number);return Math.abs(a-x)+Math.abs(b-y)<3;}))
+       .sort((a,b)=>Math.abs(path.indexOf(a)-fraction*path.length)-Math.abs(path.indexOf(b)-fraction*path.length))[0];
+     if(!spot)throw Error("Missing branch gate");
+     put(spot,"G");faults[spot]=choices[(n+offset)%choices.length];
+   };
+   add((r+n)%2?.18:.79,1);
+   if((n+r)%3===1)add(.33,2);
+   return orient({host,n,route:r,gate:String(gate),code,faults,tier:r,name:"B"+(host+1)+"F 分岐　"+(n+1)+" / "+levels.length,
+     map:grid.map(a=>a.join("")),enemies,treasure,obstacles});
  }
  const maps=routes.flatMap((a,r)=>a[2].map((_,n)=>make(r,n)));
- return {routes,maps,extend,spells,hints};
+ return {routes,maps,extend,expand,gateKey,spells,hints};
 })();

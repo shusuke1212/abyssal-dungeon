@@ -14,6 +14,7 @@ tests/browser/camp.cjs
 PASS camp, field preparation, trap, ice and retreat
 tests/campaign.cjs
 PASS research required for all 65 nodes
+PASS 19 upstairs landings, progress and save/load
 PASS full bag, cancel swap, protected spare retained, new weapon equipped in spare slot
 PASS output tiers, partial freeze, evaporation, MP rounding, battle forecast and one practice per cast
 PASS all 30 floors use environment obstacles, B24/B29 zero MP, old cleared tiles, B29 re-entry
@@ -55,6 +56,7 @@ PASS save and resume before trap, consume once, refreeze and retreat
 29 14 114 rift rootmail
 30 15 119 rift rootmail
 PASS final floor reload, second ending, new cycle
+PASS orientation, 71 branch locks, 31 first-lap locks, independent saves and 31 treasure sites; B20-30 geometry 482 1406
 PASS 30 branch floors, 6 portals, digital barriers, save/load, third ending, cycle 3
 PASS level 100 dragon survives four cuts and opens B21
 PASS five digital battle actions
@@ -152,6 +154,7 @@ fight320 []
 PASS camp, system, journal, spell filters, shortcuts and viewport sizing
 tests/no-research.cjs
 PASS research required for all 65 nodes
+PASS 19 upstairs landings, progress and save/load
 PASS full bag, cancel swap, protected spare retained, new weapon equipped in spare slot
 PASS output tiers, partial freeze, evaporation, MP rounding, battle forecast and one practice per cast
 PASS all 30 floors use environment obstacles, B24/B29 zero MP, old cleared tiles, B29 re-entry
@@ -194,6 +197,7 @@ PASS save and resume before trap, consume once, refreeze and retreat
 30 15 119 rift rootmail
 PASS no research points spent during all 30 floors and both endings
 PASS final floor reload, second ending, new cycle
+PASS orientation, 71 branch locks, 31 first-lap locks, independent saves and 31 treasure sites; B20-30 geometry 482 1406
 PASS 30 branch floors, 6 portals, digital barriers, save/load, third ending, cycle 3
 PASS level 100 dragon survives four cuts and opens B21
 PASS five digital battle actions
@@ -233,6 +237,8 @@ PASS RC8 save load and re-save { x: 2, y: 7, dir: 1 }
 PASS spell names, old search aliases, library, research and battle buttons at 320 / 390 / 430
 tests/browser/stage.cjs
 PASS real-time spell, death cue, inventory, mute and scene music [ 'hit', 'attack', 'hit', 'attack', 'hit', 'death' ]
+tests/browser/stairs.cjs
+PASS portal animation and reduced motion, B2 upstairs to B1 and camp
 tests/browser/stationary-browser-test.cjs
 PASS Chromium: clock-driven corrosion with stationary player, reset, time acceleration, traversal, normal-mode clock, no page errors
 tests/stationary-environment-test.cjs
@@ -249,7 +255,7 @@ PASS duplicate purchase, naming, locked sale/discard, vault, save/reload, confir
 tests/browser/tactics.cjs
 PASS mobile targeting, armor corrosion, field spell and hammer signature
 tests/browser/walls.cjs
-PASS B24 and B29 from west and north: old save without wall data, research lock, axe and passage
+PASS B3/B11 east approach and B24 and B29 from west and north: old save without wall data, research lock, axe and passage
 tests/world-clock-test.cjs
 PASS fixed time steps, catch-up, background pause, reset, clock format
-PASS 1.1 camp save -> 1.2, pose, gear, pack, spells, level, HP, MP, corruption, XP, lap and depth
+PASS 1.3 camp save -> 1.4, pose, gear, pack, spells, level, HP, MP, corruption, XP, lap and depth

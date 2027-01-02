@@ -23,16 +23,17 @@ window.Dungeon = (() => {
     g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,256,256);
     g.setTransform(256/panelHeight,0,0,256/panelHeight,128,-256*panelTop/panelHeight);
     ObstacleArt.draw(g,art,state,time);
-    const axes=(mass||item.state?.axis==="cross")?[[1,0],[0,1]]:item.state?.axis==='y'?[[0,1]]:[[1,0]];
+    const box=item.state?.axis==="box"&&wall;
+    const axes=box?[[1,0,.34],[1,0,-.34],[0,1,.34],[0,1,-.34]]:(mass||item.state?.axis==="cross")?[[1,0],[0,1]]:item.state?.axis==='y'?[[0,1]]:[[1,0]];
     for(let i=0;i<depth.length;i++){
       const lens=(2*(i*2+1)/w-1)*.71,rx=dx-dy*lens,ry=dy+dx*lens;
       const hits=[];
-      for(const [ax,ay] of axes){
+      for(const [ax,ay,offset=0] of axes){
         const den=rx*ay-ry*ax;if(Math.abs(den)<1e-8)continue;
-        const ox=item.x-camera.x,oy=item.y-camera.y;
+        const ox=item.x+ay*offset-camera.x,oy=item.y+ax*offset-camera.y;
         const z=(ox*ay-oy*ax)/den;
         if(z<=.06||z>=depth[i])continue;
-        const u=((camera.x+rx*z-item.x)*ax+(camera.y+ry*z-item.y)*ay)/.98+.5;
+        const u=((camera.x+rx*z-item.x)*ax+(camera.y+ry*z-item.y)*ay)/(box?.68:.98)+.5;
         if(u<0||u>=1)continue;
         hits.push({z,u});
       }
@@ -78,6 +79,7 @@ window.Dungeon = (() => {
   const themes=Array.from({length:6},(_,i)=>{
     const img=new Image();img.src="assets/stone"+i+".webp";return img;
   });
+  let currentFloor,rested,lights,nav;
   let theme=0,upper=false;
   const campArt=new Image();campArt.src="assets/camp.webp";
   const masonry=[0,1,3].map(i=>{
@@ -91,7 +93,9 @@ window.Dungeon = (() => {
     const x=pose.x+dx, y=pose.y+dy;
     return {tile:cell(x,y),key:`${x},${y}`};
   }
-  function reset(floor, explored, openedChests, burnedFixtures, spawn, environment={}, specimens={}, defeatedEnemies=new Set(),prepared={}) {
+  function reset(floor, explored, openedChests, burnedFixtures, spawn, environment={}, specimens={}, defeatedEnemies=new Set(),prepared={},spent=new Set(),navigation={}) {
+    nav=navigation;
+    currentFloor=floor;rested=spent;lights=[];
     sites=prepared;
     env=environment;bio=specimens;defeated=defeatedEnemies;
     layout = floor.map;
@@ -107,7 +111,9 @@ window.Dungeon = (() => {
     fixtures = [];
     layout.forEach((row, y) => [...row].forEach((tile, x) => {
       if (tile === "S") pose = {x,y,dir:0};
-      const type = {V:"bio",Q:"obstacle",T:"flame", H:"campfire", L:"library", Y:"target", C:"chest", R:"flame", X:"gate", O:"portal",Z:"sealed",G:"fault"}[tile];
+      if(tile==="S"&&nav.up)fixtures.push({x:x+.03,y:y+.5,type:"up"});
+      if(tile==="T")lights.push([x+.5,y+.5]);
+      const type = {V:"bio",Q:"obstacle", H:"campfire", L:"library", Y:"target", C:"chest", R:"rest", X:"gate", O:"portal",Z:"sealed",G:"fault"}[tile];
       if (type) fixtures.push({x:x+.5,y:y+.5,type,key:`${x},${y}`,state:tile==="Y"?floor.practiceTarget:tile==="Q"?obstacles[`${x},${y}`]:null});
     }));
     for(const [key,id] of Object.entries(floor.enemies||{})){
@@ -163,7 +169,7 @@ window.Dungeon = (() => {
     if (tile === "Y") return "target";
     if (tile === "V") {visited.add(`${x},${y}`);drawMap();return "bio";}
     if (tile === "L") return "library";
-    if ("XOZ".includes(tile)||tile==="G"&&!opened.has("gate")) {
+    if ("XOZ".includes(tile)||tile==="G"&&!opened.has(SidePaths.gateKey(currentFloor,x+","+y))) {
       visited.add(`${x},${y}`);
       drawMap();
       return tile;
@@ -173,7 +179,7 @@ window.Dungeon = (() => {
     pose.y=y;
     visited.add(`${x},${y}`);
     update(true);
-    return tile;
+    return tile==="G"?".":tile;
   }
   function drawOutdoors(w,h,horizon,time) {
     const sky=view.createLinearGradient(0,0,0,horizon);
@@ -218,6 +224,53 @@ window.Dungeon = (() => {
     const x=random()*9, y=random()*9;
     return {x,y,color:random()<.5?"#4b4630":"#2a2f24"};
   });
+  function particles(sealed,time){
+    const t=reduced.matches?0:time/1000;
+    const state=sealed?2:nav.first?0:opened.has("portal")?3:nav.seen?.has("analyzed")?2:1;
+    const count=[20,24,30,40][state],rgb=sealed?"255,175,79":state?"88,237,226":"220,232,249";
+    function glow(x,y,r,alpha){
+      const g=view.createRadialGradient(x,y,0,x,y,r);
+      g.addColorStop(0,"rgba("+rgb+","+alpha+")");g.addColorStop(1,"rgba("+rgb+",0)");
+      view.fillStyle=g;view.fillRect(x-r,y-r,r*2,r*2);
+    }
+    view.globalCompositeOperation="lighter";
+    view.save();view.translate(0,.62);view.scale(1,.19);glow(0,0,.31,.08+state*.06);view.restore();
+    for(let j=0;j<count;j++){
+      const seed=(j*.618034)%1;
+      const u=1-((seed+t*(.066+state*.015+(j%3)*.002))%1);
+      const angle=(sealed?-1:1)*(u*8.4+(j%2)*Math.PI+t*(.45+.11*state))+(state<2?Math.sin(j*36+t)*.62:0);
+      const x=state ? .265*u*Math.cos(angle):.235*Math.sin(31*j+t*.37);
+      const y=state ? .045+.46*u*Math.sin(angle):.5*Math.cos(17*j+t*.34);
+      const r=.005+.009*((j*7)%13)/12+.002*Math.sin(t*2+j);
+      view.globalAlpha=Math.min(1,u*6,(1-u)*9)*(.7+.26*Math.sin(t*1.8+j));
+      glow(x,y,r*5,.34);glow(x,y,r*2,.8);
+      view.fillStyle="#fffce8";view.beginPath();view.arc(x,y,r*.61,0,Math.PI*2);view.fill();
+    }
+  }
+  function stairDoor(){
+    // Inset the stairwell inside the existing carved stone arch.
+    view.scale(.51,.51);view.translate(-.5,-.5);
+    view.drawImage(props[2],0,0,1,1);
+    view.beginPath();view.moveTo(.38,.91);view.lineTo(.38,.23);
+    view.quadraticCurveTo(.5,.06,.64,.23);view.lineTo(.64,.91);view.clip();
+    const light=view.createRadialGradient(.5,.31,.04,.5,.31,.46);
+    light.addColorStop(0,"#fff9cf");light.addColorStop(.42,"#cbb78b");light.addColorStop(1,"#352a24");
+    view.fillStyle=light;view.fillRect(0,0,1,1);
+    for(let i=0;i<10;i++){
+      const y=.41+i*.027+i*i*.003,r=.046+i*.016;
+      view.fillStyle="hsl(34,17%,"+(68-6*i)+"%)";view.fillRect(.5-r,y,r*2,.09);
+      view.fillStyle="hsl(40,35%,"+(90-5*i)+"%)";view.fillRect(.5-r,y,r*2,.009+i*.001);
+    }
+    const shade=view.createLinearGradient(.38,0,.64,0);
+    for(const [at,color] of [[0,"#080604ed"],[.36,"#45270a11"],[.65,"#45270a00"],[1,"#0e0804eb"]])shade.addColorStop(at,color);
+    view.fillStyle=shade;view.fillRect(.38,.17,.26,.75);
+    if(themes[0].naturalWidth){
+      view.save();view.globalCompositeOperation="multiply";view.globalAlpha=.48;
+      view.drawImage(themes[0],.38,.41,.26,.52);view.restore();
+    }
+    view.fillStyle="#211710";view.beginPath();view.moveTo(.38,.15);view.lineTo(.43,.24);view.lineTo(.43,.82);view.lineTo(.38,.92);view.fill();
+    view.fillStyle="#b99965";view.fillRect(.427,.24,.004,.58);
+  }
   function draw(time,bob) {
     lastDraw = time;
     const {width:w,height:h} = canvas;
@@ -251,7 +304,7 @@ window.Dungeon = (() => {
     const forwardX=Math.cos(camera.angle), forwardY=Math.sin(camera.angle);
     const plane=.71;
     const focal=w/(2*plane);
-    FloorPlane.draw(view,w,h,horizon,focal,camera,forwardX,forwardY,env,burned,digital,time,upper?layout:null);
+    FloorPlane.draw(view,w,h,horizon,focal,camera,forwardX,forwardY,env,burned,digital,time,upper?layout:null,lights);
     // Mirror the paving projection at the ceiling height, before drawing walls.
     if(!upper&&masonry[0].naturalWidth){
       view.save();
@@ -284,9 +337,20 @@ window.Dungeon = (() => {
         if(section<2) view.fillRect(column,top,2,wallHeight);
         for(let i=1;i<=4;i++) view.fillRect(column,top+wallHeight*i/5,2,1);
       }
-      const light=Math.max(.12,Math.min(.96,(1.18/(1+hit.distance*.49))*lamp-(hit.side?.12:0)-Math.abs(lens)*.18));
+      // Sample light in world space so it stays on the masonry during turns.
+      let bounce=0;
+      for(const [lx,ly] of lights){
+        const d=(camera.x+dx*hit.distance-lx)**2+(camera.y+dy*hit.distance-ly)**2;
+        bounce+=Math.max(0,1-d/4)**2;
+      }
+      const light=Math.max(.12,Math.min(.96,(1.18/(1+hit.distance*.49))*lamp+.23*bounce-(hit.side?.12:0)-Math.abs(lens)*.18));
       view.fillStyle=`rgba(12,10,9,${1-light})`;
       view.fillRect(column,top,2,wallHeight);
+      if(bounce>0){
+        view.fillStyle=digital?"#66dbea":"#ffb458";
+        view.globalAlpha=Math.min(.12,bounce*.16/(1+hit.distance*.4));
+        view.fillRect(column,top,2,wallHeight);view.globalAlpha=1;
+      }
     }
     const veil=view.createLinearGradient(0,0,0,h);
     veil.addColorStop(0,"#05040966");
@@ -320,7 +384,7 @@ window.Dungeon = (() => {
       return {...item, z:rx*dx+ry*dy, side:ry*dx-rx*dy};
     }).filter(item=>item.z>.06).sort((a,b)=>b.z-a.z);
     for(const item of visible){
-      if(item.type==="fault"&&opened.has("gate"))continue;
+      if(item.type==="fault"&&opened.has(SidePaths.gateKey(currentFloor,item.key)))continue;
       if(item.type==="enemy"&&defeated.has(item.key))continue;
       const x=w/2+focal*item.side/item.z;
       const unit=focal/item.z;
@@ -332,7 +396,7 @@ window.Dungeon = (() => {
         const state=env[item.key],art=state?Environment.visual(state,item.state):item.state;
         if(fixedObstacle(item,state,art,w,horizon,focal,dx,dy,reduced.matches?0:time))continue;
       }
-      const half=["bio","enemy","obstacle"].includes(item.type)?.82:item.type==="flame"?.32:item.type==="gate"?.47:.32;
+      const half=["bio","enemy","obstacle"].includes(item.type)?.82:item.type==="rest"?.32:item.type==="gate"?.47:.32;
       const left=Math.max(0,Math.floor((x-unit*half)/2));
       const right=Math.min(depth.length,Math.ceil((x+unit*half)/2));
       if(left>=right) continue;
@@ -344,6 +408,13 @@ window.Dungeon = (() => {
       view.clip();
       view.translate(x,horizon);
       view.scale(unit,unit);
+      if(item.type==="up"){
+        if(dx<-.7&&props[2].naturalWidth)stairDoor();
+        view.restore();continue;
+      }
+      if(item.type==="portal"||item.type==="sealed"){
+        particles(item.type==="sealed",time);view.restore();continue;
+      }
       const index={chest:opened.has(item.key)?1:0,gate:2,library:3,target:4,campfire:5}[item.type];
       const sprite=props[index];
       if(sprite?.naturalWidth){
@@ -365,32 +436,25 @@ window.Dungeon = (() => {
       }else if(item.type==="enemy"||item.type==="bio"){
         const sample=bio[item.key]?.subject;
         MonsterShadow.draw(view,sample?.config.shape||item.state,reduced.matches?0:time,{neutral:sample?.config.shape==="neutral",stopped:sample?BioLab.stopped(sample):false});
-      }else if(item.type==="flame"||item.type==="campfire"){
-        const campfire=item.type==="campfire";
-        if(campfire){
-          view.fillStyle="#656052";
-          for(const stoneX of [-.15,-.05,.05,.15]) view.fillRect(stoneX-.045,.55,.09,.055);
-          view.translate(0,.45);
-          view.scale(1.3,1.6);
+      }else if(item.type==="rest"||item.type==="campfire"){
+        // Charred logs sit on the paving. Only an unused rest spot glows.
+        const warm=!rested.has(item.key);
+        view.translate(0,FloorPlane.HEIGHT-.025);
+        view.fillStyle="#100d0bd9";view.beginPath();view.ellipse(0,0,.28,.065,0,0,Math.PI*2);view.fill();
+        for(let k=0;k<12;k++){
+          const a=k* Math.PI/6;
+          view.fillStyle=k%2?"#52473c":"#706355";view.beginPath();
+          view.ellipse(.215*Math.cos(a),.055*Math.sin(a)-.018,.045,.027,a*.1,0,Math.PI*2);view.fill();
         }
-        const y=-.17;
-        const pulse=reduced.matches?1:.9+Math.sin(time/73+item.x)*.12;
-        const glow=view.createRadialGradient(0,y,0,0,y,.31);
-        glow.addColorStop(0,"#ffd17c96");
-        glow.addColorStop(.45,"#f09a3b32");
-        glow.addColorStop(1,"#f06d1300");
-        view.fillStyle=glow;
-        view.fillRect(-.32,y-.32,.64,.64);
-        view.fillStyle="#251a11";
-        view.fillRect(-.015,y+.02,.03,.14);
-        view.fillStyle="#e68c3c";
-        view.beginPath();
-        view.ellipse(0,y-.025,.027,.062*pulse,.13,0,Math.PI*2);
-        view.fill();
-        view.fillStyle="#ffe2a0";
-        view.beginPath();
-        view.ellipse(0,y-.004,.012,.036*pulse,.1,0,Math.PI*2);
-        view.fill();
+        for(let k=0;k<3;k++){
+          view.save();view.rotate((k-1)*.38);view.fillStyle="#241912";view.fillRect(-.14,-.055,.28,.045);
+          view.fillStyle=warm?"#ff9b49":"#564d43";view.fillRect(-.105,-.055,.19,.01);view.restore();
+        }
+        if(warm){
+          const glow=view.createRadialGradient(0,-.055,0,0,-.055,.23);
+          glow.addColorStop(0,"#ffae55bd");glow.addColorStop(1,"#ff591000");
+          view.fillStyle=glow;view.fillRect(-.24,-.29,.48,.48);
+        }
       }else if(item.type==="library"){
         view.fillStyle="#4a3025";
         view.fillRect(-.31,-.62,.62,1.24);
@@ -419,9 +483,10 @@ window.Dungeon = (() => {
             view.fill();
           }
         }
-      }else if(["portal","sealed","fault"].includes(item.type)){
-        const t=reduced.matches?0:time*.001,locked=item.type==="sealed",gate=item.type==="fault";
-        const hue=locked?25:gate?265:183;
+      }else if(item.type==="fault"){
+        const t=reduced.matches?0:time*.001;
+        const code=currentFloor.faults[item.key];
+        const hue=228+(code*17)%86;
         view.translate(0,.06);view.scale(.302,.54);
         const halo=view.createRadialGradient(0,0,.05,0,0,1.05);
         halo.addColorStop(0,"#040311");halo.addColorStop(.58,"#12102c");
@@ -441,11 +506,14 @@ window.Dungeon = (() => {
           view.fillStyle="hsla("+hue+",90%,85%,.8)";
           view.fillRect(Math.cos(a)*r,Math.sin(a)*r,j%6?.018:.13,.009);
         }
-        if(gate||locked){
-          view.strokeStyle=locked?"#ffd9a3":"#e1d5ff";view.lineWidth=.024;
+        {
+          view.strokeStyle="#e1d5ff";view.lineWidth=.024;
           view.beginPath();view.moveTo(0,-.36);view.lineTo(.36,0);view.lineTo(0,.36);view.lineTo(-.36,0);view.closePath();view.stroke();
           view.fillStyle=view.strokeStyle;
-          for(let j=-1;j<=1;j++)view.fillRect(j*.12-.022,-.13,.044,.26);
+          for(let j=0;j<4;j++){
+            const size=(code&(1<<j)) ? .26 : .06;
+            view.fillRect((j-1.5)*.105-.024,-size/2,.048,size);
+          }
         }
       }else if(item.type==="chest"){
         view.fillStyle="#23190f";
@@ -545,8 +613,14 @@ window.Dungeon = (() => {
     for (const key of visited) {
       const [x,y]=key.split(",").map(Number);
       if(cell(x,y)==="W") continue;
-      map.fillStyle=cell(x,y)==="Q"&&!burned.has(key)&&!(env[key]?.id==="D05"&&!env[key].revealed)?(env[key]?Environment.visual(env[key],obstacles[key]).color:obstacles[key].color):({O:"#61ffec",Z:"#eda260",G:opened.has("gate")?"#8d7357":"#b980ff",S:"#c2ae86",C:"#bc9251",R:"#b16a4d",H:"#c68148",L:"#ab8869",Y:"#a96a52",X:"#d6b26e"})[cell(x,y)] ?? "#8d7357";
+      map.fillStyle=cell(x,y)==="Q"&&!burned.has(key)&&!(env[key]?.id==="D05"&&!env[key].revealed)?(env[key]?Environment.visual(env[key],obstacles[key]).color:obstacles[key].color):({O:"#61ffec",Z:"#eda260",G:opened.has(SidePaths.gateKey(currentFloor,key))?"#8d7357":"#b980ff",S:"#c2ae86",C:"#bc9251",R:"#b16a4d",H:"#c68148",L:"#ab8869",Y:"#a96a52",X:"#d6b26e"})[cell(x,y)] ?? "#8d7357";
       map.fillRect(x*12+1,y*12+1,10,10);
+      const up=nav.up&&cell(x,y)==="S";
+      if(up||cell(x,y)==="X"){
+        map.fillStyle="#201812";map.beginPath();
+        map.moveTo(x*12+6,y*12+(up?2:10));
+        map.lineTo(x*12+1,y*12+(up?10:2));map.lineTo(x*12+11,y*12+(up?10:2));map.fill();
+      }
     }
     for(const key of visited) {
       const [x,y]=key.split(",").map(Number);
