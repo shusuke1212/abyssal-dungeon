@@ -1,0 +1,27 @@
+const assert=require("node:assert/strict");
+global.window=global;
+require("../js/chapter");require("../js/arsenal");
+const A=Arsenal,r={loot:new Set(["iron","coat"]),weapon:"iron",armor:"coat"};
+const a=r.pack=A.create(r);
+A.init(r);A.init(r);assert.equal(a.plates.length,1);
+const o=A.worn(r),spare=A.plate(r,"leather");
+assert(!A.release(r,o,"sell"));
+a.stock={骨:30,水晶:20,黒曜石:20};
+for(let i=1;i<=10;i++){assert(A.shape(r,o,"革"));assert.equal(o.plus,i);}
+assert(!A.shape(r,o,"革"));assert(A.shape(r,o,"水晶"));assert.equal(A.defense(o),24);
+assert(A.ascend(r,o));assert(A.wear(r,spare));assert(!A.release(r,o,"sell"));
+o.locked=false;assert(!A.release(r,o,"break"));
+delete o.pending;a.rareCores[0]=2;assert(A.enhance(r,o,0,true,()=>.05));assert(o.pending);
+assert(!A.enhance(r,o,0,true));assert.equal(a.rareCores[0],1);
+o.locked=false;assert(A.release(r,o,"sell"));assert(!A.reclaimPlate(r,o));
+a.gold=6000;assert(A.reclaimPlate(r,o));assert.equal(a.gold,0);assert.equal(o.mark,0);
+const w=A.add(a,"iron_5");w.locked=false;w.uses=88;assert(!A.salvage(r,w));assert(A.remove(r,w,true));
+assert(!A.add(a,w.id));a.gold=6000;assert(A.buyBack(r,w));assert.equal(w.uses,88);assert.equal(A.salePrice(w),0);
+assert(A.remove(r,w,false));assert(!A.add(a,w.id));
+assert.equal(A.recover(r,w.id),w);
+const blade=A.recover(r,"rift");blade.uses=101;blade.locked=false;
+assert(A.remove(r,blade,true));assert(!r.loot.has("rift"));A.validate(r);
+assert.equal(A.recover(r,"rift"),blade);assert.equal(a.sold.length,0);
+blade.locked=false;assert(A.remove(r,blade,false));assert.equal(A.recover(r,"rift"),blade);
+assert.equal(blade.uses,101);assert.equal(A.salePrice(blade),0);A.validate(r);
+console.log("PASS armor migration, forge, ascension, mark, sale, recovery and unique weapons including sold and discarded dragon blade");

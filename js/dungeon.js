@@ -233,7 +233,7 @@ window.Dungeon = (() => {
   function particles(sealed,time){
     const t=reduced.matches?0:time/1000;
     const state=sealed?2:nav.first?0:opened.has("portal")?3:nav.seen?.has("analyzed")?2:1;
-    const count=[20,24,30,40][state],rgb=sealed?"255,175,79":state?"88,237,226":"220,232,249";
+    const count=[20,24,30,40][state]+(sealed?(nav.trophies||0).toString(2).split("1").length*3:0),rgb=sealed?"255,175,79":state?"88,237,226":"220,232,249";
     function glow(x,y,r,alpha){
       const g=view.createRadialGradient(x,y,0,x,y,r);
       g.addColorStop(0,"rgba("+rgb+","+alpha+")");g.addColorStop(1,"rgba("+rgb+",0)");
@@ -253,37 +253,45 @@ window.Dungeon = (() => {
       view.fillStyle="#fffce8";view.beginPath();view.arc(x,y,r*.61,0,Math.PI*2);view.fill();
     }
   }
-  let stairs;
-  function stairDoor(){
-    if(stairs)return stairs;
-    const panel=document.createElement("canvas");
-    panel.width=panel.height=512;
-    const g=panel.getContext("2d");
-    g.scale(512,512);
-    // Inset the stairwell inside the existing carved stone arch.
-
-    g.drawImage(props[2],0,0,1,1);
-    g.beginPath();g.moveTo(.38,.91);g.lineTo(.38,.23);
-    g.quadraticCurveTo(.5,.06,.64,.23);g.lineTo(.64,.91);g.clip();
-    const light=g.createRadialGradient(.5,.31,.04,.5,.31,.46);
-    light.addColorStop(0,"#fff9cf");light.addColorStop(.42,"#cbb78b");light.addColorStop(1,"#352a24");
-    g.fillStyle=light;g.fillRect(0,0,1,1);
-    for(let i=0;i<10;i++){
-      const y=.41+i*.027+i*i*.003,r=.046+i*.016;
-      g.fillStyle="hsl(34,17%,"+(68-6*i)+"%)";g.fillRect(.5-r,y,r*2,.09);
-      g.fillStyle="hsl(40,35%,"+(90-5*i)+"%)";g.fillRect(.5-r,y,r*2,.009+i*.001);
+  const arches=new Image(),skies=new Image();
+  arches.src="assets/arches.webp";skies.src="assets/skies.webp";
+  function branchSky(w,h,time){
+    const {route,n}=currentFloor;
+    const depth=(n+1)/SidePaths.routes[route][2].length;
+    const t=reduced.matches?0:time/1000;
+    const angle=camera.angle+Math.PI/2;
+    const wrap=x=>((x%4)+6)%4-2;
+    const offset=wrap(-angle*2/Math.PI);
+    view.save();
+    if(skies.naturalWidth){
+      const sw=skies.naturalWidth/2,sh=skies.naturalHeight/3;
+      const size=w*(1.28+.46*depth);
+      view.globalAlpha=.56+.4*depth;
+      for(const x of [offset-4,offset,offset+4]){
+        const left=w*(.5+x)-size/2;
+        if(left>w||left+size<0)continue;
+        view.drawImage(skies,route%2*sw+2,Math.floor(route/2)*sh+3,sw-4,sh-6,left,0,size,h);
+        const fade=view.createLinearGradient(left,0,left+size,0);
+        for(const k of [0,.17,.83,1])fade.addColorStop(k,k===0||k===1?"#080d24":"#080d2400");
+        view.fillStyle=fade;view.fillRect(left,0,size,h);
+      }
     }
-    const shade=g.createLinearGradient(.38,0,.64,0);
-    for(const [at,color] of [[0,"#080604ed"],[.36,"#45270a11"],[.65,"#45270a00"],[1,"#0e0804eb"]])shade.addColorStop(at,color);
-    g.fillStyle=shade;g.fillRect(.38,.17,.26,.75);
-    if(themes[0].naturalWidth){
-      g.save();g.globalCompositeOperation="multiply";g.globalAlpha=.48;
-      g.drawImage(themes[0],.38,.41,.26,.52);g.restore();
+    view.globalAlpha=.7;
+    for(let i=0;i<24*depth;i++){
+      const x=w*(.5+wrap(i*.723-angle*2/Math.PI)) + Math.sin(t+i)*5;
+      const y=h*(1-((i*.271+t*.048)%1));
+      view.fillStyle=route===3?"#ffe7b7":"#a8d8ff";
+      view.fillRect(x,y,2,route===3?13:2);
     }
-    g.fillStyle="#211710";g.beginPath();g.moveTo(.38,.15);g.lineTo(.43,.24);g.lineTo(.43,.82);g.lineTo(.38,.92);g.fill();
-    g.fillStyle="#b99965";g.fillRect(.427,.24,.004,.58);
-    if(themes[0].naturalWidth)stairs=panel;
-    return panel;
+    const mask=nav.trophies||0;
+    view.translate(w*(.5+wrap(1-angle*2/Math.PI)),h*.43);
+    view.strokeStyle=mask===63?"#fff3c6":"#c69858";
+    for(let i=0;i<6;i++){
+      view.rotate(Math.PI/3);view.globalAlpha=mask&(1<<i)?1:.21;
+      view.beginPath();view.moveTo(0,-8);view.lineTo(-13,-38);view.lineTo(0,-61);view.lineTo(13,-38);view.closePath();view.stroke();
+      if(mask&(1<<i)){view.fillStyle="#ffc56b";view.fillRect(-2,-40,4,4);}
+    }
+    view.restore();
   }
   function draw(time,bob) {
     lastDraw = time;
@@ -309,6 +317,7 @@ window.Dungeon = (() => {
       const sky=view.createLinearGradient(0,0,0,horizon);
       sky.addColorStop(0,"#06081c");sky.addColorStop(.7,"#394377");sky.addColorStop(1,"#cf9660");
       view.fillStyle=sky;view.fillRect(0,0,w,horizon);
+      if(currentFloor.route!=null&&currentFloor.n!=null)branchSky(w,horizon,time);
       for(let i=0;i<270;i++){
         const x=((i*172.37-camera.angle*w/1.57)%(w*4)+w*4)%(w*4);
         const y=(i*93.43)%horizon;
@@ -353,13 +362,13 @@ window.Dungeon = (() => {
       }
       // Sample the arch on the same ray and floor line as the stone wall.
       if((hit.up||hit.down)&&props[2].naturalWidth){
-        const panel=hit.up?stairDoor():props[2];
+        const panel=hit.up&&arches.naturalWidth?arches:props[2];
         const u=(hit.texture-.5)/.86+.5;
         if(u>=0&&u<1){
-          const width=panel.width||panel.naturalWidth;
+          const width=panel===arches?panel.naturalWidth/2:panel.naturalWidth;
           const height=panel.height||panel.naturalHeight;
           const size=Math.min(wallHeight,1.09*focal/hit.distance);
-          view.drawImage(panel,u*(width-2),0,2,height,column,top+wallHeight-size,2,size);
+          view.drawImage(panel,(panel===arches&&!nav.surface?width:0)+u*(width-2),0,2,height,column,top+wallHeight-size,2,size);
         }
       }
       // Sample light in world space so it stays on the masonry during turns.
@@ -434,6 +443,11 @@ window.Dungeon = (() => {
       view.translate(x,horizon);
       view.scale(unit,unit);
       if(item.type==="portal"||item.type==="sealed"){
+        if(item.type==="sealed"&&nav.trophies===63&&skies.naturalWidth){
+          view.save();view.beginPath();view.ellipse(0,0,.24,.39,0,0,7);view.clip();
+          view.drawImage(skies,skies.naturalWidth/2,skies.naturalHeight*.67,skies.naturalWidth/2,skies.naturalHeight*.32,-.56,-.39,1.12,.78);
+          view.restore();
+        }
         particles(item.type==="sealed",time);view.restore();continue;
       }
       const index={chest:opened.has(item.key)?1:0,library:3,target:4,campfire:5}[item.type];

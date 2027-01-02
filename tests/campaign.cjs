@@ -64,7 +64,7 @@ async function walk(k){
    assert.ok(i<45&&r.hp>0&&get('modal').hidden,[e.name,r.hp,r.corruption,get('dialogTitle').textContent].join('/'));
    let action='sword';
    if(e.art==='root')action=i<3?'cut':'guard';
-   else if(e.art==='dragon'&&r.corruption<100)action='cut';
+   else if(e.art==='dragon'&&e.unbound&&r.corruption<100)action='cut';
    else if(e.art==='keeper'&&r.hp>Math.ceil((70+8*(r.level-1))*.08))action='cut';
    else if(r.floor>=20&&r.hp<65&&r.shards)action='shard';
    else if(e.art==='keeper'&&r.hp>Math.floor((70+8*(r.level-1))/2))action='guard';
@@ -355,6 +355,11 @@ async function walk(k){
   await walk(f.map[y].indexOf('X')+','+y);
   assert.ok(!get('modal').hidden,get('note').textContent);
   first();
+  if(n===19&&r.ending==="first"){
+   assert.ok(r.loot.has("rift"));assert.equal(r.floor,0);
+   command("決定");command("決定");assert.equal(r.floor,19);
+   await walk("7,1");first();
+  }
  }
  assert.equal(get('dialogTitle').textContent,'最後の門守');
  first();assert.equal(G.run.deepest,0);
@@ -477,21 +482,46 @@ async function walk(k){
        const near={x:x-dirs[dir][0],y:y-dirs[dir][1],dir};
        get("modal").hidden=true;G.enter(host,"",near,true);const mp=G.run.mp;G.inspect();await G.move(1);
        assert.deepEqual(D.position(),near);assert.equal(G.run.mp,mp);assert.match(get("note").textContent,/先に進めない/);
+       const mask=G.run.pack.trophies;
+       G.run.pack.trophies=63;G.inspect();assert.match(get("note").textContent,/巨大な建物/);
+       await G.move(1);assert.deepEqual(D.position(),near);assert.equal(G.run.mp,mp);
+       G.run.pack.trophies=mask;
        G.enter(host,"",pos,true);await G.move(1);
      }
      checked++;
      if(n===levels.length-1){
+       const skip=G.encode();
+       click("dialogButtons","奥の記録を読む");click("dialogButtons","入口へ戻る");
+       assert.deepEqual(D.position(),east);
+       G.resumeGame(skip);
+       G.run.level=110;G.run.hp=942;G.run.mp=100;G.run.corruption=0;
+       const lr=G.run.pack.items.find(o=>o.id==="rift")||G.receive("rift");
+       Arsenal.equip(G.run,lr);
+       await G.move(1);click("dialogButtons","奥の気配を調べる");await click("dialogButtons","奥へ進む");
+       assert.equal(G.foe.hunt,route);
+       if(route===0)await G.act("analyze");
+       await G.act(["decrypt","coordLock","deleteClone","overclock","nullify","paramLock"][route]);
+       assert.ok(G.foe.countered,"counter "+route);
+       for(let turns=0;G.foe;turns++){
+         assert.ok(turns<20&&G.run.hp>0,route+":"+G.run.hp+" / "+G.foe.hp);
+         await G.act("sword");
+       }
+       assert.equal(G.run.pack.cores[route],1);
+       assert.ok(G.run.rooms[G.run.side].hunted);
+       G.resumeGame(G.encode());assert.ok(G.run.pack.trophies&(1<<route));G.resumeGame(skip);await G.move(1);
        click("dialogButtons","奥の記録を読む");click("dialogButtons","入口へ戻る");
        assert.deepEqual(D.position(),east);
      }else click("dialogButtons","次の階へ");
    }
  }
+ console.log("PASS six optional challenges, bypass, counters, rewards and reload");
  assert.equal(checked,30);assert.equal(sealed,2);assert.equal(G.run.memories.length,6);
- G.enter(29,"");G.finish();click("dialogButtons","三人で門を支える");first();
+ G.run.pack.trophies=63;G.enter(29,"");G.finish();click("dialogButtons","三人で門を支える");first();
+ assert.equal(G.run.pack.trophies,63);
  assert.equal(G.run.cycle,3);assert.equal(G.run.memories.length,6);assert.equal(Object.keys(G.run.rooms).length,0);
  console.log("PASS 30 branch floors, 6 portals, digital barriers, save/load, third ending, cycle 3");
  get("start").click();G.run.level=100;G.run.hp=862;
- G.enter(19,"",{x:7,y:2,dir:0});
+ G.receive("rift");G.enter(19,"",{x:7,y:2,dir:0});
  await G.beginBattle("dragon",1);
  assert.equal(G.foe.level,80);
  for(let i=0;i<4;i++){await G.act("cut");assert.ok(G.foe?.hp>0);}
@@ -541,7 +571,7 @@ async function walk(k){
  await G.act("inject");assert.equal(G.run.hp,0);assert.equal(site().mutant.tier,4);
  first();G.resumeGame(G.encode());command("手帳");click("dialogButtons","変異した敵");
  assert.match(get("dialogText").textContent,/B1F/);first();click("dialogButtons","閉じる");
- revisit();Math.random=originalRandom;
+ revisit();Math.random=()=>.1; // Force a successful rare drop after the trap kill.
  for(let i=0;i<7;i++){
    assert.match(get("commands").textContent,/罠を仕込む/);command("調べる");click("dialogButtons","落石を仕込む");click("dialogButtons","準備を終える");
    await G.move(1);
@@ -550,6 +580,7 @@ async function walk(k){
  }
  assert.ok(!G.foe);assert.ok(!site()?.mutant);
  assert.ok(G.run.progress[0].defeated.has("2,5"));
+ Math.random=originalRandom;
  assert.equal(Chapter.gear[G.run.progress[0].left[0]].grade,4);
  console.log("PASS mutation ratio, stacking, extraction, flee, reload, death, camp list, trap kills, legendary reward");
  get("startDeep").click();await G.beginBattle("beast",1);await G.act("sword","split");assert.equal(G.foe.balance,3);await G.act("sword","split");assert.ok(G.foe.opening);const before=G.foe.hp;await G.act("sword");assert.equal(before-G.foe.hp,Math.ceil(23*1.6));assert.equal(G.foe.opening,false);console.log("PASS stagger and follow-up");

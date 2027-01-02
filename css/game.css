@@ -296,3 +296,6 @@
 @media(min-width:900px) and (min-height:540px){
  #modal.with-pad{right:390px;bottom:0}
 }
+
+#foe[data-paint=yes].challenge{container-type:size;background-size:200% 300%}
+#foe[data-paint=yes].challenge #foeBody{width:min(100cqw,78cqh);height:min(100cqw,78cqh)}

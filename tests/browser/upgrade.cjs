@@ -1,0 +1,40 @@
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+const http=require('node:http'),fs=require('node:fs'),path=require('node:path');
+const root=path.resolve(__dirname,'..','..');
+(async()=>{
+ const server=http.createServer((req,res)=>{const f=path.join(root,new URL(req.url,'http://localhost').pathname);fs.readFile(f,(err,data)=>{if(err){res.writeHead(404);return res.end();}res.setHeader('Content-Type',({'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.webp':'image/webp'})[path.extname(f)]||'application/octet-stream');res.end(data);});});
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ let browser;
+try{browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH,args:["--no-sandbox"]});
+ const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:"reduce"});
+ page.setDefaultTimeout(10000);
+ const errors=[];page.on("pageerror",e=>errors.push(e.message));
+ const base="http://127.0.0.1:"+server.address().port+"/index.html";
+ await page.route("**/js/game.js*",async route=>{const res=await route.fetch();await route.fulfill({response:res,body:(await res.text()).replace("  title();\n  setInterval","  window.qa={visitRoom,challenge,get run(){return run}};title();\n  setInterval")});});
+ await page.goto(base);
+ const click=async label=>(await page.locator('#modal').isVisible()?page.locator('#modal'):page).getByRole('button',{name:new RegExp('^'+label)}).first().click();
+ page.setDefaultTimeout(18000);
+ await page.locator("#start").click();await click("システム");await click("冒険を保存");
+ await page.evaluate(()=>{
+   const key="abyss.campaign.1",save=JSON.parse(localStorage.getItem(key)),d=JSON.parse(save.data);
+   d.run.pack.gold=500;d.run.pack.stock={骨:5,鉄:3,鋼:6};
+   d.run.pack.practice.cool=70;d.run.learnedSpells.$set=["cool"];
+   save.data=JSON.stringify(d);
+   let h=0;for(let i=0;i<save.data.length;i++)h=(Math.imul(h,31)+save.data.charCodeAt(i))>>>0;
+   save.check=h;localStorage.setItem(key,JSON.stringify(save));
+ });
+ await page.reload();await click("続きから");await click("手動保存");
+ await click("鍛冶屋");await click("防具を選ぶ");await click("旅装");await click("強化 ＋1");await click("決定");
+ assert.match(await page.innerText("#dialogButtons"),/旅装.*[+＋]1/);
+ await click("旅装");await click("骨の胸当てに作り替える");await click("決定");
+ await click("骨の胸当て");await click("特殊能力を付与");
+ for(const boss of ["封印騎士","跳躍獣","分裂竜","時の番人","再生巨人","鏡の騎士"])assert.ok((await page.innerText("#dialogButtons")).includes(boss+"の核"));
+ await page.evaluate(()=>{qa.run.cycle=2;qa.run.anchor={x:12,y:4,dir:1};qa.visitRoom(4);qa.challenge(0);});
+ await click("奥へ進む");await page.waitForTimeout(500);
+ assert.match(await page.innerText("body"),/封印騎士 Lv\./);
+ assert.doesNotMatch(await page.innerText("body"),/undefined|NaN/);
+ if(process.env.SHOTS)await page.screenshot({path:"/tmp/boss20.png"});
+ assert.deepEqual(errors,[]);console.log("PASS mobile armor upgrade and optional boss");
+ }finally{if(browser)await browser.close();server.close();}
+})().catch(e=>{console.error(e);process.exitCode=1});

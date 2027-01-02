@@ -37,27 +37,28 @@ PASS save and resume before trap, consume once, refreeze and retreat
 9 4 94 silver pilgrim
 10 5 102 wardblade pilgrim
 11 6 110 wardblade pilgrim
-12 6 110 rift pilgrim
-13 6 109 rift woven
-14 6 110 rift woven
+12 6 110 wardblade pilgrim
+13 6 109 wardblade woven
+14 6 110 wardblade woven
 15 7 106 seamblade woven
 16 8 126 seamblade woven
 17 8 126 seamblade tracecoat
-18 9 108 bitblade tracecoat
-19 9 90 bitblade tracecoat
-20 10 92 rift runeplate
-21 11 98 rift runeplate
-22 11 98 rift runeplate
-23 12 103 rift voidmail
-24 12 103 rift voidmail
-25 12 103 rift voidmail
-26 14 114 rift voidmail
-27 14 114 rift voidmail
-28 14 114 rift rootmail
-29 14 114 rift rootmail
+18 9 115 bitblade tracecoat
+19 9 104 bitblade tracecoat
+20 10 102 bitblade runeplate
+21 12 158 rift runeplate
+22 12 158 rift runeplate
+23 13 108 rift voidmail
+24 13 108 rift voidmail
+25 13 108 rift voidmail
+26 15 119 rift voidmail
+27 15 119 rift voidmail
+28 15 119 rift rootmail
+29 15 119 rift rootmail
 30 15 119 rift rootmail
 PASS final floor reload, second ending, new cycle
 PASS orientation, 71 branch locks, 31 first-lap locks, independent saves and 31 treasure sites; B20-30 geometry 482 1406
+PASS six optional challenges, bypass, counters, rewards and reload
 PASS 30 branch floors, 6 portals, digital barriers, save/load, third ending, cycle 3
 PASS level 100 dragon survives four cuts and opens B21
 PASS five digital battle actions
@@ -125,6 +126,8 @@ PASS P17 electrical
 PASS P19 slime
 PASS P20 barrier
 23 tests passed
+tests/equipment2-test.cjs
+PASS armor migration, forge, ascension, mark, sale, recovery and unique weapons including sold and discarded dragon blade
 tests/floor-plane-test.cjs
 PASS floor projection: 180 round trips, four raster views, six material mappings
 tests/browser/forecast.cjs
@@ -178,28 +181,29 @@ PASS save and resume before trap, consume once, refreeze and retreat
 9 4 94 silver pilgrim
 10 5 102 wardblade pilgrim
 11 6 110 wardblade pilgrim
-12 6 110 rift pilgrim
-13 6 109 rift woven
-14 6 110 rift woven
+12 6 110 wardblade pilgrim
+13 6 110 wardblade woven
+14 6 110 wardblade woven
 15 7 118 seamblade woven
 16 8 126 seamblade woven
 17 8 126 seamblade tracecoat
 18 9 134 bitblade tracecoat
 19 9 124 bitblade tracecoat
-20 10 142 rift runeplate
-21 11 110 rift runeplate
-22 11 110 rift runeplate
-23 12 103 rift voidmail
-24 12 103 rift voidmail
-25 12 103 rift voidmail
-26 14 114 rift voidmail
-27 14 114 rift voidmail
-28 14 114 rift rootmail
-29 14 114 rift rootmail
+20 10 142 bitblade runeplate
+21 12 158 rift runeplate
+22 12 158 rift runeplate
+23 13 108 rift voidmail
+24 13 108 rift voidmail
+25 13 108 rift voidmail
+26 15 119 rift voidmail
+27 15 119 rift voidmail
+28 15 119 rift rootmail
+29 15 119 rift rootmail
 30 15 119 rift rootmail
 PASS no research points spent during all 30 floors and both endings
 PASS final floor reload, second ending, new cycle
 PASS orientation, 71 branch locks, 31 first-lap locks, independent saves and 31 treasure sites; B20-30 geometry 482 1406
+PASS six optional challenges, bypass, counters, rewards and reload
 PASS 30 branch floors, 6 portals, digital barriers, save/load, third ending, cycle 3
 PASS level 100 dragon survives four cuts and opens B21
 PASS five digital battle actions
@@ -258,8 +262,10 @@ tests/browser/storage.cjs
 PASS duplicate purchase, naming, locked sale/discard, vault, save/reload, confirmation, collection and mobile/desktop widths
 tests/browser/tactics.cjs
 PASS mobile targeting, armor corrosion, field spell and hammer signature
+tests/browser/upgrade.cjs
+PASS mobile armor upgrade and optional boss
 tests/browser/walls.cjs
 PASS B3/B11 east approach and B24 and B29 from west and north: old save without wall data, research lock, axe and passage
 tests/world-clock-test.cjs
 PASS fixed time steps, catch-up, background pause, reset, clock format
-PASS 1.4 camp save -> 1.5, pose, gear, pack, spells, level, HP, MP, corruption, XP, lap and depth
+PASS 1.5 camp save -> 2.0, pose, gear, pack, spells, level, HP, MP, corruption, XP, lap and depth

@@ -41,14 +41,14 @@
   const hpMax=()=>70+(run.level-1)*8;
   const mpMax=()=>16+(run.level-1)*2+(developer?0:Math.floor(run.learnedSpells.size/4));
   const xpGoal=()=>20+run.level*8;
-  const power=()=>Math.max(1,Math.floor((run.attackOverride??(12+(run.level-1)*2+(!developer&&held()?.id===run.weapon?A.power(held()):gear[run.weapon].power)))*(run.environmentBody?.changed?.5:1)-(run.environmentBody?.loss?4:0)));
+  const power=()=>Math.max(1,Math.floor((run.attackOverride??(12+(run.level-1)*2+(!developer&&held()?.id===run.weapon?A.power(held()):gear[run.weapon].power)))*(run.environmentBody?.changed&&worn()?.mark!==5?.5:1)-(run.environmentBody?.loss?4:0)));
   const actionLoad=kind=>kind==="sword"?gear[run.weapon].actionLoad??CTB.WORK:CTB.WORK;
   function waitLabel(work){
     if(developer)return "負荷 "+work;
     const ratio=work===CTB.WORK?"標準":work===CTB.WORK/2?"標準の半分":"標準の"+(work*100/CTB.WORK)+"％";
     return "待ち時間は"+ratio;
   }
-  const armor=()=>Math.max(0,Math.floor((run.defenseOverride??gear[run.armor].power)*(run.environmentBody?.changed?2:1)));
+  const armor=()=>Math.max(0,Math.floor((run.defenseOverride??(worn()?Math.max(0,A.defense(worn())):gear[run.armor].power))*(run.environmentBody?.changed&&worn()?.mark!==5?2:1)));
   const paths=window.SidePaths;
   const inSide=()=>run?.side!=null;
   const record=()=>inSide()?run.rooms[run.side]:run.progress[run.floor];
@@ -75,6 +75,14 @@
     enter(run.floor,"もとの通路へ戻った。",run.anchor,true);
     run.anchor=null;saveGame(slot+".auto");
   }
+  const counters=["decrypt","coordLock","deleteClone","overclock","nullify","paramLock"];
+  const dangers=["装甲が攻撃をほぼ無効にする。解析してから復号しよう。","座標を移し、攻撃をかわす。座標固定が有効。","分身が連撃を加える。デリートで消せる。","一度に何度も攻撃する。オーバークロックで追いつこう。","傷と部位を再生する。ヌルで止めよう。","装備の強さを写し取る。パラメーターロックで防げる。"];
+  function challenge(i){
+    openModal("DANGER",bossNames[i],"記録の奥で強い気配がする。倒さずに戻っても記録は残る。戦闘中は退けない。\n"+dangers[i]+"\n推奨　伝説の武器と強化した防具",[
+      command("引き返す","",()=>pathMenu(true)),
+      command("奥へ進む","強敵と戦う",()=>{closeModal();return beginBattle(bossIds[i],1,false,null,i);},"accent")
+    ]);
+  }
   function pathMenu(atExit=false){
     const f=floor(),a=paths.routes[f.route],r=record(),last=f.n===a[2].length-1;
     const rewardText=last&&!r.finished?"研究点と武器を受け取る":"";
@@ -97,6 +105,7 @@
         if(!last)visitRoom(run.side+1);
         else openModal("MEMORY","残された記録",a[3],[command("戻る","",closeModal)]);
       },"primary")]:[]),
+      ...(last&&(atExit===true||D.ahead().tile==="X")?[command(r.hunted?"強敵を討伐済み":"奥の気配を調べる",bossNames[f.route]+" ／ 任意",()=>challenge(f.route),"",!!r.hunted)]:[]),
       ...(f.n?[command("前の階へ","",()=>visitRoom(run.side-1))]:[]),
       command("本編に戻る","B"+(f.host+1)+"Fの入口へ。探索の記録は残ります。",backToPortal),command("閉じる","",closeModal)]);
   }
@@ -138,6 +147,7 @@
   function anomaly(tile,key,walk=false){
     if(tile==="O"){portalMenu();return true;}
     if(tile==="Z"){
+      if(run.pack.trophies){setNote(run.pack.trophies===63?"光の奥に、宙に浮かぶ巨大な建物が見える。まだ道はつながっていない。":"琥珀色の光が強くなった。上空の光は"+(run.pack.trophies.toString(2).split("1").length-1)+"つに見える。");return true;}
       record().map.add(key);D.drawMap();
       setNote("向こうにも通路がある。解析しても、こちら側からつなぐ場所が見つからない。今は先に進めない。");return true;
     }
@@ -247,7 +257,7 @@
   const overdraw=()=>Math.ceil(hpMax()*(enemy?.art==="root"?.06:.08));
   const corruptionMax=()=>inVoid()?999:100;
   const hasLR=()=>!!gear[run.weapon].lr;
-  const corruptionCost=kind=>(inVoid()?4:run.floor>=15?2:run.floor>=10?1:0)+(hasLR()?1:0)+(kind==="cut"?cutCost:kind==="replace"?6:kind==="inject"?8:0);
+  const corruptionCost=kind=>(worn()?.abnormal?5:0)+(held()?.abnormal&&kind==="sword"?10:0)+(inVoid()?4:run.floor>=15?2:run.floor>=10?1:0)+(hasLR()?1:0)+(kind==="cut"?cutCost:kind==="replace"?6:kind==="inject"?8:0);
 
   function buildBio(f){
     return Object.fromEntries(Object.entries(f.bio||{}).map(([k,d])=>[k,{def:d,subject:BioLab.create(d.config,d.name),control:BioLab.create({}, "中立基準"),last:null}]));
@@ -283,7 +293,7 @@
   const describeWeapon=(id,o)=>{
     const w=gear[id];
     const value=o?A.power(o):w.power;
-    return [A.grades[w.grade],w.mat,"攻撃 "+(value>=0?"+":"")+value,waitLabel(w.actionLoad||1000),w.perk,A.materials[w.mat]?.[1],w.grade===4&&w.mat==="黒曜石"?"崩れた敵に追撃すると次の被害半減":"",w.family==="hammer"?"冷却中＋30%":""].filter(Boolean).join(" ／ ");
+    return [A.grades[w.grade],w.mat,"攻撃 "+(value>=0?"+":"")+value,waitLabel(w.actionLoad||1000),w.perk,A.materials[w.mat]?.[1],w.grade===4&&w.mat==="黒曜石"?"崩れた敵に追撃すると次の被害半減":"",w.family==="hammer"?"冷却中＋30%":"",o&&info(o)].filter(Boolean).join(" ／ ");
   };
   const itemLabel=o=>(o.locked?"★ ":"")+(o.name||gear[o.id].name)+(o.plus?" ＋"+o.plus:"")+" #"+o.uid;
   function receive(id){
@@ -300,11 +310,18 @@
       const candidates=A.ids.filter(k=>k.includes("_")&&gear[k].grade===gear[id].grade&&matches.includes(gear[k].mat));
       if(candidates.length)id=candidates[Math.floor(Math.random()*candidates.length)];
     }
+    if(A.legendary(id)){
+      const pending=[...run.progress,...Object.values(run.rooms)].flatMap(p=>p.left||[]);
+      const unique=A.ids.filter(k=>k!=="rift"&&A.legendary(k)&&!pending.includes(k)&&!A.owned(run.pack,k));
+      id=unique.length&&(Math.random()<(bonus>=4?.25:bonus>=3?.15:.04))?unique[Math.floor(Math.random()*unique.length)]:A.ids.find(k=>k.includes("_")&&gear[k].grade===3);
+    }
     (record().left??=[]).push(id);
     return "　"+A.grades[gear[id].grade]+"「"+gear[id].name+"」"+"を発見。［装備］から拾えます。";
   }
   function collect(){
     const left=record().left,a=run.pack;
+    while(left.length&&A.legendary(left[0])&&A.owned(a,left[0]))left.shift();
+    if(!left.length){equipment();return;}
     const id=left[0],out=o=>{
       if(o){
         if(o.locked||o===held())return;
@@ -315,7 +332,7 @@
       left.shift();equipment();
     };
     const room=A.free(a,"hand")||A.free(a,"bag");
-    const choices=room?[command("拾う","",()=>out(null))]:a.items.filter(o=>o.place!=="vault"&&o.place!=="quest"&&o!==held()&&!o.locked).map(o=>
+    const choices=room?[command("拾う","",()=>out(null))]:a.items.filter(o=>o.place!=="vault"&&o.place!=="quest"&&o!==held()&&!o.locked&&!A.legendary(o.id)).map(o=>
       command(itemLabel(o),A.progress(o.uses),()=>openModal("SWAP","この武器を捨てて交換しますか？",itemLabel(o)+" → "+gear[id].name,[command("やめる","",collect),command("交換する","元の武器は失われます",()=>out(o))])));
     openModal("FLOOR",gear[id].name,describeWeapon(id)+(room?"":"\n手放す武器を選んでください。★と装備中の武器は残ります。"),[
       ...choices,command("次を見る","",()=>{left.push(left.shift());collect();},"",left.length<2),command("戻る","",equipment)]);
@@ -327,17 +344,19 @@
     const list=A.list(a,tab).concat(tab==="hand"?A.list(a,"quest"):[]);
     const options=Object.keys(labels).filter(p=>camp||p!=="vault").map(p=>command(labels[p]+" "+A.list(a,p).length+" / "+A.capacity[p],"",()=>packMenu(p),p===tab?"accent":""));
     for(const o of list){
-      const equipped=o===held(),fixed=o.place==="quest";
+      const equipped=o===held();
       const detail=()=>{
         const buttons=[command("戻る","",back)];
         if(!equipped&&tab!=="vault")buttons.push(command("装備する","",()=>{A.equip(run,o);renderStats();packMenu("hand");}));
-        if(!fixed){
+        {
           buttons.push(command(o.locked?"★ 保護を解除":"☆ 保護する","",()=>{o.locked=!o.locked;detail();}));
           if(!equipped)for(const dest of Object.keys(labels)){
+            if(o.id==="rift"&&dest==="bag")continue;
             if(dest===tab||(!camp&&dest==="vault"))continue;
             buttons.push(command(labels[dest]+"へ移す","",()=>{
+              if(o.id==="rift"&&dest==="hand"){o.place="quest";back();return;}
               if(A.free(a,dest)){o.place=dest;back();return;}
-              openModal("SWAP","入れ替える武器を選択",itemLabel(o),[command("戻る","",detail),...A.list(a,dest).filter(x=>x!==held()).map(x=>command(itemLabel(x),A.progress(x.uses),()=>{x.place=tab;o.place=dest;back();}))]);
+              openModal("SWAP","入れ替える武器を選択",itemLabel(o),[command("戻る","",detail),...A.list(a,dest).filter(x=>x!==held()&&o.id!=="rift"&&x.id!=="rift").map(x=>command(itemLabel(x),A.progress(x.uses),()=>{x.place=tab;o.place=dest;back();}))]);
             }));
           }
           if(camp)buttons.push(command("名前を付ける","12文字まで。空欄で元に戻す",()=>{
@@ -345,9 +364,10 @@
             openModal("NAME","武器の名前",gear[o.id].name,[command("保存","",()=>{o.name=field.value.trim().slice(0,12);renderStats();detail();}),command("やめる","",detail)]);
             $("dialogFields").append(field);field.focus();
           }));
+          const history=a.sold.filter(t=>!A.legendary(t.id));
           for(const sell of camp?[true,false]:[false]){
-            const verb=sell?"売却":"廃棄",cost=sell?A.price(o.id)+" G":"元に戻せません";
-            buttons.push(command(verb,cost,()=>openModal("CONFIRM",verb+"しますか？",itemLabel(o)+"\n"+A.progress(o.uses)+" ／ "+cost+(sell&&a.sold.length===10?"\n"+itemLabel(a.sold[9])+"が買い戻せなくなります。":sell?"":"。廃棄した武器は買い戻せません。"),[
+            const verb=sell?"売却":"廃棄",cost=sell?A.salePrice(o)+" G":o.id==="rift"?"B20Fの竜から回収":A.legendary(o.id)?"本編のボス討伐で回収":"元に戻せません";
+            buttons.push(command(verb,cost,()=>openModal("CONFIRM",verb+"しますか？",itemLabel(o)+"\n"+A.progress(o.uses)+" ／ "+cost+(A.legendary(o.id)?(sell?"。買い戻しは"+A.buyPrice(o)+" G。再売却は0 G。":"。討伐するまで使えません。"):sell&&!A.legendary(o.id)&&history.length===10?"\n"+itemLabel(history[9])+"が買い戻せなくなります。":sell?"":"。廃棄した武器は買い戻せません。"),[
               command("やめる","",detail),command(verb+"する","",()=>{A.remove(run,o,sell);back();})
             ]),"",o.locked||equipped));
           }
@@ -385,6 +405,78 @@
     const img=badge(id);img.alt="";img.className=target?"gear-icon":"weapon-art";
     if(target)target.prepend?.(img);else $("dialogFields").append(img);
   }
+  const bossIds=["hollow","beast","dragon","watcher","golem","nullknight"];
+  const bossNames=["封印騎士","跳躍獣","分裂竜","時の番人","再生巨人","鏡の騎士"];
+  const coreName=i=>bossNames[i]+"の核";
+  const forgedNames={骨:"骨の胸当て",鉄:"鉄の胸甲",鋼:"鋼の胸甲",銀:"銀の胸甲",水晶:"水晶の胸甲",黒曜石:"黒曜石の胸甲"};
+  const effects=[
+    ["敵の防御を無視","体勢が崩れた敵に追撃","武器で25％追撃","行動が15％速い","部位破壊で生命＋30","敵の強打に合わせて威力＋40％"],
+    ["強打の被害−25％","15％で回避","最初の一撃を無効化","減速を無効化","戦闘中一度だけ生命1で耐える","能力の書き換えを防ぐ"]
+  ];
+  const worn=()=>!developer&&run?.pack&&A.worn(run);
+  const mark=o=>o?.mark==null?"":effects[gear[o.id].type==="armor"?1:0][o.mark];
+  const abnormal=o=>gear[o.id].type==="armor"?"行動ごとに生命10％回復、汚染＋5":"武器で与えた被害の半分を吸収、汚染＋10";
+  const info=o=>[mark(o),o.abnormal&&abnormal(o),o.pending&&"異常化を選択可能"].filter(Boolean).join(" ／ ");
+  const plateLabel=o=>{
+    const name=o.legend?"竜鱗の鎧":o.reforged&&forgedNames[o.mat];
+    return itemLabel(name?{...o,name}:o)+(name&&!o.legend?"":"　"+o.mat);
+  };
+  function imprint(o,back){
+    const a=run.pack,options=[command("戻る","",back)];
+    if(o.pending)options.push(command("異常化を受け入れる",abnormal(o),()=>{
+      o.abnormal=true;delete o.pending;back();
+    }),command("異常化を断る","能力を維持する",()=>{delete o.pending;back();}));
+    const canChange=(o.legend||A.legendary(o.id))&&o.id!=="rift"&&!o.abnormal;
+    for(const rare of [false,true])for(const i of bossNames.keys()){
+      const count=(rare?a.rareCores:a.cores)[i];if(rare&&!count)continue;
+      const effect=effects[gear[o.id].type==="armor"?1:0][i];
+      options.push(command(coreName(i)+" ×"+count+(rare?"（変異）":""),effect,()=>{
+        openModal("FORGE","能力を付与しますか？",(mark(o)||"未加工")+" → "+effect+"。"+coreName(i)+"を1個使い、以前の能力は失われます。"+(canChange?"異常化の確率 "+(rare?10:5)+"％。":""),[
+          command("やめる","",()=>imprint(o,back)),command("付与する","装備を保護します",()=>{A.enhance(run,o,i,rare);imprint(o,back);})]);
+      },"",!count||o.pending));
+    }
+    openModal("FORGE",gear[o.id].type==="armor"?plateLabel(o):itemLabel(o),info(o)||"分岐の最終階で強敵を倒すと素材を入手できます。",options);
+  }
+  function plateList(mode,back){
+    const a=run.pack;
+    const list=a.plates.filter(o=>mode==="商人"?["sold","bag"].includes(o.place):o.place==="bag"||mode==="倉庫"&&o.place==="vault");
+    const options=[command("戻る","",back)];
+    if(mode==="商人")options.push(command(gear.leather.name+"を購入","80 G",()=>{if(a.gold>=80){a.gold-=80;A.plate(run,"leather");}plateList(mode,back);},"",a.gold<80));
+    for(const o of list)options.push(command(plateLabel(o), (o===worn()?"装備中":o.place==="sold"?"売却済み":o.place==="vault"?"倉庫":"荷物")+" ／ 防御 "+A.defense(o),()=>plateDetail(o,mode,()=>plateList(mode,back))));
+    openModal("ARMOR",mode+" ／ 防具",a.gold+" G",options);
+    list.forEach((o,i)=>showArt(o.id,$("dialogButtons").children[options.length-list.length+i]));
+  }
+  function plateDetail(o,mode,back){
+    const a=run.pack,again=()=>plateDetail(o,mode,back),equipped=o===worn(),key=A.stockKey(o.mat);
+    const opts=[command("戻る","",back)];
+    const confirm=(title,text,action)=>openModal("ARMOR",title,text,[command("やめる","",again),command("決定","",()=>{action();renderStats();back();})]);
+    if(o.place==="sold"){
+      opts.push(command("買い戻す",A.platePrice(o)+" G",()=>{A.reclaimPlate(run,o);back();},"",a.gold<A.platePrice(o)));
+    }else{
+      if(!equipped&&o.place==="bag")opts.push(command("装備する","防御 "+armor()+" → "+A.defense(o),()=>{A.wear(run,o);renderStats();back();}));
+      opts.push(command(o.locked?"★ 保護を解除":"☆ 保護する","",()=>{o.locked=!o.locked;again();}));
+      if(mode==="倉庫"&&!equipped)opts.push(command(o.place==="vault"?"引き出す":"預ける","",()=>{o.place=o.place==="vault"?"bag":"vault";back();}));
+      if(mode==="鍛冶"){
+        if(!o.legend)for(const mat of [o.mat,...Object.keys(A.plateStats).filter(m=>m!==o.mat)]){
+          const up=mat===o.mat,n=up?1+Math.floor(o.plus/2):4,k=A.stockKey(mat);
+          if(up&&o.plus>=10)continue;
+          const label=up?"強化 ＋"+(o.plus+1):(forgedNames[mat]||mat)+"に作り替える";
+          const text=k+" "+(a.stock[k]||0)+" / "+n+"　防御 "+A.defense(o)+" → "+A.defense({...o,mat,plus:o.plus+Number(up)})+"　"+A.plateStats[mat][1];
+          opts.push(command(label,text,()=>confirm(label,text,()=>A.shape(run,o,mat)),"",!(a.stock[k]>=n)));
+        }
+        if(!a.plates.some(t=>t.legend))opts.push(command("竜鱗の鎧に鍛える","＋10、水晶と黒曜石を各6個",()=>confirm("最終加工","防御＋10。以後は材質を変更できません。",()=>A.ascend(run,o)),"",o.plus!==10||!(a.stock.水晶>=6&&a.stock.黒曜石>=6)));
+        opts.push(command("特殊能力を付与",info(o),()=>imprint(o,again)));
+      }
+      const action=mode==="鍛冶"?"break":mode==="商人"?"sell":mode==="防具"?"drop":null;
+      if(action&&!(o.legend&&action==="break")){
+        const title={break:"分解",sell:"売却",drop:"廃棄"}[action];
+        const text=action==="sell"?(o.legend?(o.traded?0:600):20+o.plus*10)+" G ／ 買い戻し "+A.platePrice(o)+" G":action==="break"?key+" ×"+(1+o.plus):o.legend?"ボスを倒すまで使えません。":"元に戻せません。";
+        opts.push(command(title,text,()=>confirm(title+"しますか？",plateLabel(o)+"　"+text,()=>A.release(run,o,action)),"",equipped||o.locked));
+      }
+    }
+    openModal("ARMOR",plateLabel(o),"防御 "+A.defense(o)+" ／ "+(o.mat==="革"&&o.id==="coat"||o.mat==="鋼"&&!o.reforged?"速度補正なし":A.plateStats[o.mat][1])+"　"+info(o),opts);
+    showArt(o.id);
+  }
   function forgeMenu(){
     const a=run.pack;
     const stock=Object.entries(a.stock).filter(([,n])=>n).map(([k,n])=>k+" ×"+n).join("　");
@@ -409,29 +501,30 @@
       command("分解",m+" ×"+(w.grade+1)+" ／ 装備中・保護中は分解できません",()=>{
         openModal("DISMANTLE","分解しますか？",itemLabel(o)+" ／ "+A.progress(o.uses)+"\n武器は失われ、買い戻せません。",[
           command("やめる","",back),command("分解する","",()=>{A.salvage(run,o);forgeMenu();})]);
-      },"",o===held()||o.locked)];
+      },"",o===held()||o.locked||A.legendary(o.id))];
     const targets=A.targets(o);
     for(const id of targets){
       const t=gear[id],n=3+t.grade;
       options.push(command("打ち直し　"+t.name,t.mat+" "+(a.stock[t.mat]||0)+" / "+n+" ／ "+describeWeapon(id),()=>confirm(id,n),"",(a.stock[t.mat]||0)<n));
     }
+    if(o.place!=="vault")options.push(command("特殊能力を付与",info(o),()=>imprint(o,back)));
     openModal("SMITH",itemLabel(o),w.name+" ／ "+A.progress(o.uses)+"\n"+describeWeapon(o.id,o),options);
     showArt(o.id);
     targets.forEach((id,i)=>showArt(id,$("dialogButtons").children[i+3]));
   }
   function buyMenu(){
     const a=run.pack,room=A.free(a,"bag")||A.free(a,"hand");
-    openModal("RECLAIM","買い戻し",a.gold+" G ／ 売却額の120％で直近10本を取り戻せます。"+(!room?"荷物に空きを作ってください。":""),[
+    openModal("RECLAIM","買い戻し",a.gold+" G ／ 通常は直近10本。伝説の武器は期限なし。"+(!room?"荷物に空きを作ってください。":""),[
       command("戻る","",merchant),...a.sold.map(o=>command(itemLabel(o)+"　"+A.buyPrice(o)+" G",A.progress(o.uses)+" ／ "+gear[o.id].name,()=>{
         A.buyBack(run,o);buyMenu();
-      },"",!room||a.gold<A.buyPrice(o)))]);
+      },"",(!room&&o.id!=="rift")||a.gold<A.buyPrice(o)))]);
     a.sold.forEach((o,i)=>showArt(o.id,$("dialogButtons").children[i+1]));
   }
   function merchant(){
     const a=run.pack;
     const stock=["hatchet","hammer","pick","knife",...A.ids.filter(id=>id.includes("_")&&gear[id].grade<=2).filter((_,i)=>i%10===run.deepest%10)];
     openModal("TRADE","商人",a.gold+" G ／ 購入すると携帯枠か荷物に入ります。",[
-      command("売却する","武器を選んでください",()=>packMenu()),command("買い戻し",a.sold.length+" / 10",buyMenu),command("戻る","",campHall),
+      command("売却する","武器を選んでください",()=>packMenu()),command("買い戻し",a.sold.length+"本",buyMenu),command("戻る","",campHall),
       ...stock.map(id=>{
         const cost=A.price(id)*2;
         return command(gear[id].name+"　"+cost+" G",describeWeapon(id),()=>{
@@ -472,6 +565,7 @@
     }
     return {...f,obstacles,map:[...f.map.slice(0,8),"#Q#####Q#","#.C.....#","#########"],treasure:{...f.treasure,"2,9":reward}};
   }).map(paths.expand);
+  for(const f of world)for(const [k,id] of Object.entries(f.treasure||{}))if(id==="rift")f.treasure[k]="tonic";
   const memories=[
     "古い匙の柄に、小さな傷が三本。ミナは野営のたびに三人分の皿を並べた。",
     "濡れた紙に道順が残る。最後の曲がり角だけ、左利きのレンが書き足した。",
@@ -618,9 +712,10 @@
         const m=site.mutant;
         if(!m)continue;
         const base=enemies[(world[i]||paths.maps[Object.keys(r.rooms)[i-30]]).enemies[key]];
-        if(!base||base.boss||f.defeated.has(key)||!Number.isInteger(m.tier)||m.tier<0||m.tier>4||
+        const hunt=i>=30&&key==="trial";
+        if((!hunt&&(!base||base.boss))||f.defeated.has(key)||!Number.isInteger(m.tier)||m.tier<0||m.tier>4||
           ![m.hp,m.max,m.stacks,m.attack,m.magic,m.heavy].every(v=>Number.isSafeInteger(v)&&v>0)||m.hp>m.max||
-          !Array.isArray(m.parts)||m.parts.length!==2||!m.parts.every(n=>Number.isInteger(n)&&n>=0&&n<=2))throw Error("変異した敵の記録が不正です");
+          !Array.isArray(m.parts)||m.parts.length!==2||!m.parts.every(n=>Number.isInteger(n)&&n>=0&&n<=(hunt?100:2)))throw Error("変異した敵の記録が不正です");
       }
     });
     for(const f of r.progress)if(f.left&&(!Array.isArray(f.left)||!f.left.every(id=>A.ids.includes(id))))throw Error();
@@ -642,7 +737,7 @@
     run=save.run;run.treeRestricted=false;
     if(!run.pack){
       for(const id of starters)run.loot.add(id);
-      run.pack=A.create(run);
+      run.pack=A.create(run);A.init(run);
     }
     world.forEach((f,i)=>{
       const state=run.progress[i];
@@ -652,6 +747,7 @@
         if(o.legacyFence&&state.burned.delete(key))Object.assign(wall,{kind:"ground",burn:0,decay:0});
       }
     });
+    A.init(run);
     const message="記録を復元した。"+(inSide()?remainingFaults(floor(),record()):story[Math.floor(run.floor/5)]);
     if(save.phase==="loft")ascend(save.pose);
     else if(save.phase==="camp"){
@@ -707,13 +803,13 @@
       if(first>=10) run.progress[9].defeated.add("7,2");
       if(first>=15){
         run.progress[14].defeated.add("7,2");
-        run.loot.add("rift");
+
       }
-      run.pack=A.create(run);run.heardStep=true;
+      run.pack=A.create(run);A.init(run);run.heardStep=true;
       initializing=false;enter(first,`B${first+1}Fからの試遊。${gear[run.weapon].name}、${gear[run.armor].name}、傷薬2個を持っている。`);
       return;
     }
-    run.pack=A.create(run);
+    run.pack=A.create(run);A.init(run);
     enter(0,"薄明かりに浮かぶ石門を背に、迷宮へ踏み出す。");initializing=false;
   }
   function enter(index,message,spawn,restoring=false) {
@@ -735,7 +831,7 @@
       if(floor().faults[key])record().opened.add(paths.gateKey(floor(),key));
     }
     D.reset(floor(),record().map,record().opened,record().burned,spawn,record().environment,record().bio,record().defeated,record().sites??={},record().rested,{
-      up:!developer&&!inSide()&&index<20, first:run.cycle===1&&!trialStart, seen:record().seen
+      surface:index===0,get trophies(){return run.pack?.trophies||0;},up:!developer&&!inSide()&&index<20, first:run.cycle===1&&!trialStart, seen:record().seen
     });
     $("floor").textContent=`B${index+1}F ／ ${chapterNames[Math.floor(index/5)]}`;
     updatePlace();
@@ -757,10 +853,14 @@
       if(index%5===0)message=story[index/5];
       if(index===20||index===25)message+="　「"+spellName(index===20?"echo":"mirror")+"」が使えるようになった。";
       if(index===1)message="左の壁を通れないときは北側から回り込める。";
-      if((index===19||index===29)&&!record().seen.has("riftGift")){
-        record().seen.add("riftGift");
-        A.equip(run,receive("rift"));
-        message=index===19?"欠刻の剣を装備した。竜を倒す前に欠刻で汚染を100まで上げると、閉鎖領域が開く。":"欠刻の剣を装備した。六手耐え、欠刻で三度割り込もう。";
+      if(index===19&&!inSide()){
+        const blade=run.pack.items.find(o=>o.id==="rift");
+        if(blade&&blade.place!=="vault")A.equip(run,blade);
+        message=blade?"胸に剣のない竜が待ち構えている。欠刻の剣を装備し、汚染100％で竜を倒そう。":"竜の胸に一本の剣が刺さっている。";
+      }
+      if(index===29&&!inSide()){
+        A.equip(run,A.recover(run,"rift"));
+        message="欠刻の剣が手に戻った。六手耐え、欠刻で三度割り込もう。";
       }
       if(index>=20){run.shards=Math.max(run.shards,2);run.hp=Math.max(run.hp,Math.ceil(hpMax()*.65));}
       if(!trialStart)saveGame(slot+".auto");
@@ -783,8 +883,20 @@
     const eligible=phase==="battle"&&!!enemy?.visualConfig&&enemy.art!=="root"&&!enemy.practice;
     const painted=phase==="battle"&&!developer&&enemy?.portrait;
     $("foe").dataset.paint=painted?"yes":"no";
+    const scene=$("foe");
+    scene.classList.toggle("challenge",!!painted&&enemy.hunt!=null);
+    scene.style.backgroundImage="";
+    scene.style.backgroundPosition="";
     if(painted){
       $("foeBody").style.backgroundImage='url("assets/encounters/'+enemy.portrait+'.webp")';
+      const style=$("foeBody").style;
+      if(enemy.hunt!=null){
+        scene.style.backgroundImage='url("assets/skies.webp")';
+        scene.style.backgroundPosition=(enemy.hunt%2)*100+"% "+Math.floor(enemy.hunt/2)*50+"%";
+        style.backgroundImage='url("assets/challengers.webp")';
+        style.backgroundSize="300% 200%";
+        style.backgroundPosition=(enemy.hunt%3)*50+"% "+Math.floor(enemy.hunt/3)*100+"%";
+      }else{style.backgroundSize="";style.backgroundPosition="";}
       $("foeBody").dataset.composite="false";
       $("foeGraphic").hidden=true;
       $("foeArtToggle").hidden=true;
@@ -901,7 +1013,7 @@
   function prepareField(){
     const parts=anatomy[Number(enemy.portrait)].split(" ");
     enemy.parts=[0,2].map(i=>({name:parts[i],type:parts[i+1],hp:enemy.boss?4:2}));
-    const [x,y]=enemy.key.split(",").map(Number);
+    const [x,y]=(enemy.hunt!=null?D.ahead().key:enemy.key).split(",").map(Number);
     const nearby=Object.entries(record().environment).find(([key,s])=>{
       const [a,b]=key.split(",").map(Number);
       return Math.abs(x-a)+Math.abs(y-b)<=2&&["water","ice","rock","wood","plant","metal"].includes(s.kind);
@@ -927,6 +1039,7 @@
     part.hp=Math.max(0,part.hp-amount);
     if(part.hp)return "　"+part.name+" 残り"+part.hp;
     if(part===targetPart())enemy.aim=null;
+    if(held()?.mark===4)run.hp=Math.min(hpMax(),run.hp+30);
     S.play("breakGuard");
     return "　"+part.name+"破壊！"+(part===enemy.parts[0]?"敵から受けるダメージが30％減った。":"武器威力＋35%");
   }
@@ -1020,7 +1133,7 @@
     return 1+bonus+(developer?0:A.bonus(gear[run.weapon],m,enemy));
   }
   function damageFor(kind){
-    return Math.max(0,Math.ceil(baseDamage(kind)*(kind==="sword"?multiplier()*(developer?1:A.factor(held()?.uses)):1)*(enemy?.opening&&kind==="sword"?1.6:1))-(kind==="sword"?Math.min(enemy.defenseBonus||0,Math.floor(power()/4)):0));
+    return Math.max(0,Math.ceil(baseDamage(kind)*(kind==="sword"?multiplier()*(developer?1:A.factor(held()?.uses)):1)*(enemy?.opening&&kind==="sword"?1.6:1))-(kind==="sword"&&held()?.mark!==0?Math.min(enemy.defenseBonus||0,Math.floor(power()/4)):0));
   }
   function baseDamage(kind) {
     if(enemy?.bioTrial){
@@ -1066,14 +1179,18 @@
     $("spellStatus").textContent=status.join(" ／ ");
     renderInitiative();
   }
+  function playerSpeed(body){
+    const o=worn(),factor=o?.mat==="鋼"&&o.reforged?.92:o?.mat==="革"&&o.id!=="coat"?1.08:1;
+    return CTB.effective(Math.round(run.speedOverride*factor*(held()?.mark===3?1.15:1)),o?.mark===3?{...body,slow:0}:body);
+  }
   function speeds(){
-    return {player:CTB.effective(run.speedOverride,run.environmentBody),enemy:CTB.effective(enemy.speed,{cold:enemy.chill,slow:enemy.slow,haste:enemy.haste,electric:enemy.bioBody?.status.electric})};
+    return {player:playerSpeed(run.environmentBody),enemy:CTB.effective(enemy.speed,{cold:enemy.chill,slow:enemy.slow,haste:enemy.haste,electric:enemy.bioBody?.status.electric})};
   }
   function renderInitiative(){
     const host=$("ctbOrder");host.hidden=phase!=="battle"||!initiative||battleFinished;
     if(host.hidden)return;
     const v=speeds(),body={...run.environmentBody},forecastEnemy={chill:enemy.chill,slow:enemy.slow,haste:enemy.haste,electric:enemy.bioBody?.status.electric};
-    const seq=CTB.forecast(initiative,()=>({player:CTB.effective(run.speedOverride,body),enemy:CTB.effective(enemy.speed,{cold:forecastEnemy.chill,slow:forecastEnemy.slow,haste:forecastEnemy.haste,electric:forecastEnemy.electric})}),6,()=>{
+    const seq=CTB.forecast(initiative,()=>({player:playerSpeed(body),enemy:CTB.effective(enemy.speed,{cold:forecastEnemy.chill,slow:forecastEnemy.slow,haste:forecastEnemy.haste,electric:forecastEnemy.electric})}),6,()=>{
       tickBodyTimers(body);tickEnemySpeedTimers(forecastEnemy);
     });
     host.replaceChildren();
@@ -1505,13 +1622,14 @@
       }
       run.loot.add(id);
       const item=gear[id];
+      const protection=!developer&&item.type==="armor"?A.plate(run,id):null;
       const equipped=gear[run[item.type]];
       const effect=item.type==="weapon"?"攻撃":"防御";
       openModal(item.lr?"LR ／ 異質な装備":"TREASURE",item.name,
-        extra+"\n"+`${effect} ＋${pickup?A.power(held()):equipped.power} → ＋${item.power}\n現在の装備　${equipped.name}`+(item.perk?"\n"+waitLabel(item.actionLoad)+" ／ "+item.perk:"")+
+        extra+"\n"+`${effect} ＋${pickup?A.power(held()):protection?armor():equipped.power} → ＋${item.power}\n現在の装備　${protection&&worn()?plateLabel(worn()):equipped.name}`+(item.perk?"\n"+waitLabel(item.actionLoad)+" ／ "+item.perk:"")+
         (item.lr?"\n\n欠刻は敵の次の一手を消す。装備中は汚染が進み、100％で意識を失う。野営地で浄化できる。":""),[
         command("装備する","",()=>{
-          if(pickup)A.equip(run,pickup);else run[item.type]=id;
+          if(pickup)A.equip(run,pickup);else if(protection)A.wear(run,protection);else run[item.type]=id;
           closeModal();
           setNote(`${item.name}を装備した。`);
           renderStats();
@@ -1545,6 +1663,8 @@
       });
     });
     if(!developer){
+      options.length=0;
+      for(const o of run.pack.plates.filter(p=>p.place==="bag"))options.push(command(plateLabel(o), (worn()===o?"装備中 ／ ":"")+"防御 "+A.defense(o)+" "+info(o),()=>plateDetail(o,"防具",equipment)));
       if(phase==="explore"&&record().left?.length)options.unshift(command("この階に残した武器",record().left.length+"本 ／ 拾う・交換",collect));
     }
     if(tab==="tools"){
@@ -1574,7 +1694,7 @@
 
     options.push(command("閉じる","",closeModal));
     openModal("EQUIPMENT",tab==="tools"?"道具":"装備",
-      `探索者　Lv.${run.level}\n武器　${equippedName()}（${waitLabel(actionLoad("sword"))}）${gear[run.weapon].perk||""}\n防具　${gear[run.armor].name}\n傷薬　${run.tonics}個`+(inVoid()?`（使用不可）\nグリッチ片　${run.shards}個\nここから石門へは帰還できない。`:""),options);
+      `探索者　Lv.${run.level}\n武器　${equippedName()}（${waitLabel(actionLoad("sword"))}）${gear[run.weapon].perk||""}\n防具　${worn()?plateLabel(worn()):gear[run.armor].name}\n傷薬　${run.tonics}個`+(inVoid()?`（使用不可）\nグリッチ片　${run.shards}個\nここから石門へは帰還できない。`:""),options);
     const tray=document.createElement("div");tray.id="loadout";
     const tabs=document.createElement("div");tabs.className="research-tabs";
     if(!developer)tabs.append(createButton(command("武器の管理","",()=>packMenu())),
@@ -1678,6 +1798,7 @@
       for(const [key,s] of Object.entries(f.sites||{})){
         const m=s.mutant;
         if(!m||f.defeated.has(key))continue;
+        if(key==="trial"){lines.push(area.name+"　"+bossNames[area.route]+"（最深部）\n生命 "+m.hp+" / "+m.max+"　"+describeMutant(m));continue;}
         const [x,y]=key.split(",");
         lines.push((world[i]?"B"+(i+1)+"F":area.name)+"　"+enemies[area.enemies[key]].name+"（東"+x+"・南"+y+"）\n生命 "+m.hp+" / "+m.max+"　"+describeMutant(m));
       }
@@ -1745,11 +1866,11 @@
       o?.uses>=35?"ずいぶん手になじんでるな。":gear[run.weapon].grade>=3?"どこでこんな物を拾った？":"今日は何を打つ？";
     switch(facility){
       case "gate":return ["最深部はB"+(run.deepest+1)+"F。",gateOptions()];
-      case "forge":return [smith,[command("武器を選ぶ","強化・打ち直し・分解",forgeMenu)]];
+      case "forge":return [smith,[command("武器を選ぶ","強化・打ち直し・分解",forgeMenu),command("防具を選ぶ","強化・加工・分解",()=>plateList("鍛冶",campHall))]];
       case "shop":return [a.sold.length?"手放した品も少しなら取ってあるよ。":"いい品が入ったよ。見ていくかい？",[
-        command("購入","",merchant),command("売却する","",()=>packMenu()),command("買い戻し","",buyMenu)]];
+        command("購入","",merchant),command("売却する","",()=>packMenu()),command("買い戻し","",buyMenu),command("防具の売買","",()=>plateList("商人",campHall))]];
       case "vault":return ["預けた品は、きちんと帳簿につけてあります。",[
-        command("預ける","",()=>packMenu("hand")),command("取り出す","",()=>packMenu("vault"))]];
+        command("預ける","",()=>packMenu("hand")),command("取り出す","",()=>packMenu("vault")),command("防具の出し入れ","",()=>plateList("倉庫",campHall))]];
       case "training":return ["一振りごとの隙を確かめておけ。",[command("試射する","",practiceTarget)]];
       case "study":return ["研究点はあと"+researchLeft()+"点。次は何を試す？",[
         command("研究する","",()=>skillTreeMenu()),command("魔導書","",()=>spellLibrary())]];
@@ -1863,6 +1984,7 @@
     if(persistent)rememberMutant();
     watchedEnvironment=null;
     window.MagicVFX.clear();
+    if(run.ending!=="rift")run.progress[19].defeated.delete(bosses[19]);
     run.side=null;run.anchor=null;run.floor=0;
     D.reset({...campsite,practiceTarget:run.practiceTarget},run.campMap,new Set(),new Set());
     $("floor").textContent="地上";
@@ -1879,7 +2001,7 @@
   }
   const magicBook=[
     {id:"replace",name:"エクストラクト",icon:"◇",group:"禁術",mp:0,depth:10,battleOnly:true,effect:"異常を抜き取り、異常片を得る。変異した能力は残る。汚染＋6。"},
-    {id:"inject",name:"インプラント",icon:"◆",group:"禁術",mp:0,depth:10,battleOnly:true,effect:"異常片1個で一般敵を変異させる。強さは予測不能。残り生命の割合を引き継ぎ、既に異常ならその割合が半分になる。逃げても変異は残る。汚染＋8。"},
+    {id:"inject",name:"インプラント",icon:"◆",group:"禁術",mp:0,depth:10,battleOnly:true,effect:"異常片1個で一般敵か分岐の強敵を変異させる。強さは予測不能。残り生命の割合を引き継ぎ、既に異常ならその割合が半分になる。逃げても変異は残る。汚染＋8。"},
     {id:"scatter",name:"裂帛の風",group:"風",icon:"彡",mp:4,color:"ice",battleOnly:true,effect:"気体を拡散させる。"},
     {id:"unweave",name:"解紋の糸",group:"情報",icon:"◇",mp:5,color:"frozen",battleOnly:true,effect:"情報体の術式をほどく。"},
     {id:"fire",name:"ファイアアロー",group:"火",icon:"▲",mp:4,color:"fire",effect:"敵単体に炎の一撃。燃える敵は、とどめで戦利品ごと灰になる。"},
@@ -1902,6 +2024,7 @@
   const reactionDescriptions={heat:"耐熱性・液体の蒸発",cool:"耐寒性・液体の凍結と減速",corrode:"耐腐食性に応じた劣化",rot:"耐腐朽性に応じた劣化",weather:"耐風化性に応じた劣化",air:"気体を拡散",discharge:"麻痺解除・電力動力を減少",manaCut:"魔力動力を50%減少",manaFeed:"敵の魔力動力を50%回復",nullify:"情報構造を損傷・情報動力を50%減少",restore:"敵の情報構造・情報動力を回復",repair:"敵の構造回復・劣化解除",time:"対象の継続反応を4周期進行（CTB時刻は進めない）"};
   for(const id of reactionSpells){const op=BioLab.operations[id];magicBook.push({id,name:op.name,mp:op.mp,battleOnly:true,bioOnly:true,group:"物性・動力",color:id==="cool"?"ice":id==="heat"?"fire":id==="discharge"?"thunder":"frozen",effect:reactionDescriptions[id]});}
   const interventions={
+    decrypt:"解析した装甲を解除する。",coordLock:"敵の座標を固定して回避を防ぐ。",paramLock:"敵による装備の模倣を止める。",
     analyze:"敵の攻撃力と材質を調べ、弱点を見つけて武器の威力を35％上げる。",
     priority:"次に自分が動けるまでの時間を短くする。",
     overclock:"しばらく行動が速くなる。",
@@ -1914,7 +2037,7 @@
     magicBook.push(entry);
   }
   function intervention(id){
-    return !developer&&run.cycle>1&&enemy?.limit&&Object.hasOwn(interventions,id);
+    return !developer&&run.cycle>1&&enemy?.limit&&Object.hasOwn(interventions,id)&&(!["decrypt","coordLock","paramLock"].includes(id)||counters[enemy.hunt]===id);
   }
   const reactions={heat:"冷えている敵に使うと、加熱のダメージが2倍になる。",cool:"次の加熱・三叉槍・大斧を強化",corrode:"敵をもろくし、次の武器攻撃の威力を35％上げる。",rot:"腐朽・体勢を2削る",weather:"敵をもろくし、次の武器攻撃の威力を35％上げる。"};
   function mastery(id){
@@ -1952,13 +2075,14 @@
     }
     if(intervention(spell.id)){
       if(run.mp<spell.mp)return "魔力が足りない";
+      if(spell.id==="decrypt"&&!enemy.scanned)return "先に解析が必要";
       if(spell.id==="analyze"&&enemy.brittle)return "弱点を発見済み";
       if(spell.id==="nullify"&&!(enemy.rapid||enemy.regen))return "連撃・再生なし";
       if(spell.id==="deleteClone"&&!enemy.split&&!(inSide()&&record().copies))return "複製なし";
       return "";
     }
     if(["replace","inject"].includes(spell.id)){
-      if(!battle||!enemy.mutable)return "一般敵専用";
+      if(!battle||!enemy.mutable)return "一般敵か分岐の強敵に使用";
       if(spell.id==="replace"&&!enemy.glitch)return "異常なし";
       if(spell.id==="inject"&&!run.bugs)return "異常片が必要";
     }
@@ -2003,7 +2127,7 @@
     const target=key===null?null:record().environment[key];
     if(!target&&pref.tab==="有効魔法")Object.assign(pref,{tab:"物理系",group:"熱・温度"});
     const groups=battle?{"戦闘":enemy.bioTrial?{...battleGroups,"物性・動力":reactionSpells}:enemy.limit?{...battleGroups,"物性":Object.keys(reactions)}:{...battleGroups}}:explorationGroups;
-    if(battle&&intervention("analyze"))groups["戦闘"]["デジタル"]=Object.keys(interventions);
+    if(battle&&intervention("analyze"))groups["戦闘"]["デジタル"]=Object.keys(interventions).filter(intervention);
     if(battle&&aimedSpell())groups["戦闘"]["攻撃"]=[aimedSpell(),...battleGroups["攻撃"]];
     if(battle&&!groups["戦闘"][pref.group])pref.group="攻撃";
     if(battle&&!enemy.mutable){
@@ -2016,7 +2140,7 @@
       if(!battle&&["replace","inject"].includes(id))continue;
       const normal=battle||id.startsWith("normal:")||(!target&&id==="heal"&&!(phase==="explore"&&run.floor<2));
       const spec=normal?standard(id.replace("normal:","")):null;
-      if(normal&&(!spec||(!battle&&spec.battleOnly)||(spec.bioOnly&&!enemy?.bioTrial&&!physicalSpell(id))||spec.depth&&run.deepest<spec.depth))continue;
+      if(normal&&(!spec||(!battle&&spec.battleOnly)||(spec.bioOnly&&!enemy?.bioTrial&&!physicalSpell(id))||spec.depth&&run.deepest<spec.depth&&!(id==="inject"&&enemy?.hunt!=null)))continue;
       const def=Environment.spells[id];
       const name=spellName(spec?.id||id);
       const alias=searchAliases[spec?.id||id]||"";
@@ -2158,7 +2282,7 @@ ${spell.effect}`,[
     void element.offsetWidth;
     element.classList.add(name);
   }
-  async function beginBattle(id,direction,fromExploration=false,bio=null) {
+  async function beginBattle(id,direction,fromExploration=false,bio=null,hunt=null) {
     const generated=bio?BioCombat.derive(bio.config):null;
     const template=generated?{...generated.stats,name:bio.name,art:"bio",heavy:Math.round(generated.stats.attack*1.5),xp:0}:id==="target"?targetOpponent:id==="ctbTrial"?{...enemies.goblin,name:"CTB試験体",hp:100,attack:6,heavy:9,xp:0}:enemies[id];
     initiative=null;activeActor=null;battleFinished=false;
@@ -2169,11 +2293,19 @@ ${spell.effect}`,[
       enemy.trialPlayer={hp:run.hp,mp:run.mp,body:{...run.environmentBody},carry:run.conditionCarry,tonics:run.tonics,shards:run.shards,corruption:run.corruption};
       run.hp=hpMax();run.mp=mpMax();run.environmentBody={};run.conditionCarry=0;
     }
-    if(!developer&&inVoid()&&enemy.boss){
-      run.hp=Math.max(run.hp,Math.ceil(hpMax()*.65));
-      if(id==="root")A.equip(run,receive("rift"));
+    if(hunt!=null){
+      const min=40+4*hunt,lv=min+Math.floor(Math.max(0,run.level-min)/4);
+      const hp=lv*21;
+      Object.assign(enemy,{hunt,key:"trial",name:bossNames[hunt]+" Lv."+lv,art:"guardian",boss:true,mutable:true,
+        burnable:false,level:lv,hp,max:hp,attack:lv+47,heavy:lv*2+40,magic:lv+48,mp:64,xp:lv*5,
+        defenseBonus:16,split:hunt===2,rapid:hunt===2?2:hunt===3?3:0,regen:hunt===4});
+      if(hunt===5){enemy.attack+=power();enemy.defenseBonus+=armor();}
     }
-    if(!developer&&enemy.boss&&!inVoid()&&!record().seen.has("altar")){
+    if(!developer&&inVoid()&&enemy.boss&&hunt==null){
+      run.hp=Math.max(run.hp,Math.ceil(hpMax()*.65));
+      if(id==="root")A.equip(run,A.recover(run,"rift"));
+    }
+    if(hunt==null&&!developer&&enemy.boss&&!inVoid()&&!record().seen.has("altar")){
       record().seen.add("altar");run.hp=hpMax();run.mp=mpMax();
     }
     if(!developer&&!enemy.boss&&!enemy.practice&&enemy.visualConfig){
@@ -2184,13 +2316,25 @@ ${spell.effect}`,[
       enemy.glitch=enemy.mutable&&run.floor>=10&&run.floor%2===0;
       if(enemy.glitch)enemy.name="異常体・"+enemy.name;
     }
-    if(!developer&&enemy.boss&&enemy.art!=="root"){
+    if(hunt==null&&!developer&&enemy.boss&&enemy.art!=="root"){
       const min=[5,10,15,20,25][["beast","golem","null","dragon","keeper"].indexOf(enemy.art)]||30;
       const extra=Math.floor(Math.max(0,run.level-min)*.75);
       enemy.level=min+extra;
       enemy.max+=extra*9;
-      if(enemy.art==="dragon"&&hasLR())enemy.max=Math.max(enemy.max,4*Math.ceil((power()+6)*A.factor(70))+1);
+      if(enemy.art==="dragon"){
+        enemy.unbound=run.pack.items.some(o=>o.id==="rift");
+        if(enemy.unbound){
+          const blade=run.pack.items.find(o=>o.id==="rift");
+          if(blade.place==="vault"){A.recover(run,"rift");A.equip(run,blade);}
+          enemy.name="異常体・"+enemy.name;
+          enemy.max=Math.max(enemy.max,4*Math.ceil((power()+6)*A.factor(70))+1);
+        }else{
+          enemy.max=Math.ceil(enemy.max*.65);
+          enemy.attack=24;enemy.heavy=35;
+        }
+      }
       enemy.hp=enemy.max;enemy.attack+=extra;enemy.heavy+=Math.ceil(extra*1.5);
+      if(enemy.unbound){enemy.attack*=2;enemy.heavy*=2;}
       enemy.defenseBonus=Math.floor(extra/3);enemy.xp+=extra*2;enemy.name+=" Lv."+enemy.level;
     }
     if(!developer&&enemy.portrait&&enemy.art!=="root"){
@@ -2202,6 +2346,7 @@ ${spell.effect}`,[
       enemy.allies={shield:remaining?.shield??(14+run.level*2),mana:remaining?.mana??8,ordered:false,cover:false};
     }
     restoreMutant();
+    if(hunt!=null)enemy.speed=100;
     if(id==="ctbTrial"){enemy.ctbTrial=true;enemy.trialParalysis=run.trialParalysis;enemy.poison=run.trialEnemyPoison;run.environmentBody.poison=run.trialPoison;run.conditionCarry=0;}
     if(!enemy.practice&&enemy.art!=="root"){initiative=CTB.create(run.conditionCarry);if(!generated)enemy.speed=run.enemySpeedOverride;enemy.guarding=false;}
     if(inSide()&&initiative&&record().late){initiative.work.enemy=0;record().late=false;}
@@ -2218,7 +2363,8 @@ ${spell.effect}`,[
     $("foeBody").dataset.art=id==="captain"?"captain":enemy.art;
     $("foe").hidden=false;
     note=enemy.practice?"的を前に構えた。":`${enemy.name}が行く手を塞いだ。`;
-    if(enemy.parts)note+=springTrap();
+    if(hunt!=null)note+=dangers[hunt];
+    else if(enemy.parts)note+=springTrap();
     if(id!=="root") S.play("encounter");
     if(id==="slime"&&run.floor>=7&&!record().seen.has("slime-name")){
       record().seen.add("slime-name");
@@ -2350,7 +2496,7 @@ ${spell.effect}`,[
     const row=kind==="terrain"&&enemy.parts&&fields[enemy.field]?.find(r=>r[0]===technique);
     if(kind==="terrain"&&(!row||!treeAllows(technique)||(technique!=="sword"&&run.mp<Environment.spells[technique][1])))return;
     const spell=magicBook.find(item=>item.id===(kind==="magic"?"fire":kind));
-    if(spell&&(spellProblem(spell,k)||(spell.depth&&run.deepest<spell.depth))) return;
+    if(spell&&(spellProblem(spell,k)||(spell.depth&&run.deepest<spell.depth&&!(kind==="inject"&&enemy?.hunt!=null)))) return;
     if(kind==="tonic"&&(inVoid()||!run.tonics||run.hp===hpMax())) return;
     if(kind==="shard"&&(!inVoid()||!run.shards||!needsRecovery())) return;
     if(kind==="flee"&&enemy.boss) return;
@@ -2358,7 +2504,7 @@ ${spell.effect}`,[
     busy=true;
     render();
     window.Blade?.play(kind==="sword"?technique:kind==="guard"?"guard":kind==="cut"?"split":"cast");
-    const beforeHP=enemy.hp;
+    const beforeHP=enemy.hp,wasOpen=enemy.opening;
     const fresh=spell&&!run.buffs?.[kind]&&!enemy[kind]&&!dp()[kind];
     const art=enemy.limit&&kind==="sword"?(technique==="special"?signature():arts[technique]):null;
     if(initiative){enemy.guarding=false;if(kind!=="flee")CTB.setRecovery(initiative,"player",Math.round(actionLoad(kind)*(art?.load||1)));}
@@ -2394,11 +2540,14 @@ ${spell.effect}`,[
         ]);
       return;
     }
+    if(worn()?.abnormal&&!enemy.practice&&!enemy.bioTrial)run.hp=Math.min(hpMax(),run.hp+Math.ceil(hpMax()*.1));
     if(intervention(kind)){
       run.mp-=spell.mp;practice(kind);await castVisual("frozen",kind);
       if(kind==="analyze"){
-        enemy.brittle=true;
+        enemy.scanned=enemy.brittle=true;
         note="解析で弱点を発見。攻撃力 "+enemy.attack+" ／ "+BioMaster.axes.material.values[enemy.visualConfig?.material||"neutral"]+"。武器の威力が上がった。";
+      }else if(["decrypt","coordLock","paramLock"].includes(kind)){
+        note="敵の能力を封じた。";
       }else if(kind==="priority"){
         CTB.setRecovery(initiative,"player",150);note="次の行動を早めた。";
       }else if(kind==="overclock"){
@@ -2407,6 +2556,13 @@ ${spell.effect}`,[
         enemy.suppressed=3;note="敵の連撃と再生を攻撃3回分封じた。";
       }else{
         enemy.split=false;if(inSide())record().copies=0;note="複製を消した。";
+      }
+      if(enemy.hunt!=null&&counters[enemy.hunt]===kind){
+        enemy.countered=true;
+        if(enemy.hunt===2||enemy.hunt===3)enemy.rapid=0;
+        if(enemy.hunt===4)enemy.regen=false;
+        if(enemy.hunt===5){enemy.attack=enemy.level+47;enemy.defenseBonus=16;}
+        note+="　強敵の能力を封じた。";
       }
     }else if(row){await fieldAction(row);if(phase!=="battle"||battleFinished)return;}else if(kind==="replace"||kind==="inject"){
       await castVisual("frozen",kind);
@@ -2526,6 +2682,13 @@ ${spell.effect}`,[
       if(!(enemy.bioTrial&&kind==="sword"))note=kind==="cut"?`敵の一手が消えた。　−${damage}`:exposed?`開いた石殻に一撃が通る。　−${damage}`
         :`${kind==="magic"?"ファイアアロー":gear[run.weapon].name}が命中した。　−${damage}`;
     }
+    if(enemy.hunt!=null&&enemy.hp<beforeHP){
+      if(!enemy.countered&&enemy.hunt===1&&Math.random()<.8){enemy.hp=beforeHP;note="敵が移動し、攻撃が外れた。";}
+      else{
+        const scale=!enemy.countered&&enemy.hunt===0?.04:A.legendary(run.weapon)?1:.4;
+        if(scale<1){enemy.hp=beforeHP-Math.ceil((beforeHP-enemy.hp)*scale);note="敵が攻撃を軽減した。 −"+(beforeHP-enemy.hp);}
+      }
+    }
     if(art&&enemy.hp<beforeHP){
       note+=breakPart(targetPart(),technique==="special"?2:1);
       if(technique==="special")note+=specialEffect();
@@ -2544,7 +2707,12 @@ ${spell.effect}`,[
       if(pressure(technique==="sword"&&family()==="lance"?2:art.pressure))note+="　体勢を崩した！";
     }
     if(!developer&&!enemy.practice){
-      if((kind==="sword"||kind==="cut")&&enemy.hp<beforeHP&&held()?.id===run.weapon)held().uses++;
+      if((kind==="sword"||kind==="cut")&&enemy.hp<beforeHP&&held()?.id===run.weapon){
+        const o=held(),hit=beforeHP-enemy.hp;o.uses++;
+        if(o.abnormal){run.hp=Math.min(hpMax(),run.hp+Math.ceil(hit/2));note+="　生命を吸収した。";}
+        const ratio=o.mark===2?.25:o.mark===1&&wasOpen?.5:o.mark===5&&heavyTurn()?.4:0;
+        if(ratio){const extra=Math.ceil(hit*ratio);enemy.hp=Math.max(0,enemy.hp-extra);note+="　追撃で"+extra+"ダメージ。";}
+      }
       if(row)practice(technique);
       else if(spell&&(enemy.hp<beforeHP||kind==="heal"||kind==="antidote"||
         (fresh&&(run.buffs?.[kind]||enemy[kind]||dp()[kind]))))practice(spell.id);
@@ -2637,12 +2805,26 @@ ${spell.effect}`,[
     if(enemy.hp>0&&enemy.regen&&!enemy.pinned&&!enemy.suppressed){
       const heal=Math.min(enemy.max-enemy.hp,Math.ceil(enemy.max*.1));
       enemy.hp+=heal;
+      if(enemy.hunt===4&&!enemy.countered)for(const part of enemy.parts)part.hp=Math.max(part.hp,Math.min(4,part.hp+1));
       if(heal)trialEffect+="　敵の生命が"+heal+"回復した。";
     }
     if(enemy.suppressed)enemy.suppressed--;
     if(enemy.decay){
       const loss=Math.min(enemy.hp,Math.ceil(enemy.max*.15));
       enemy.hp-=loss;trialEffect+="　敵も"+loss+"ダメージを受けた。";
+    }
+    if(worn()&&!enemy.bioTrial){
+      const {mat,mark,id}=worn(),fire=enemy.field==="lava"||enemy.art==="dragon";
+      let scale=1;
+      if(mat==="革"&&id!=="coat"&&!heavy&&!magical)scale=1.1;
+      if(mat==="骨")scale=fire?1.25:heavy?.8:1;
+      if(mat==="鉄"&&enemy.field==="water"&&enemy.visualConfig?.energy==="electric")scale=1.5;
+      if(mat==="銀"&&enemy.visualConfig?.material==="information")scale=.7;
+      if(mat==="水晶")scale=magical?.65:heavy?1.2:1;
+      if(mat==="黒曜石")scale=fire?.55:heavy?1.2:1;
+      damage=Math.ceil(damage*scale*(mark===0&&heavy?.75:1));
+      if(mark===1&&Math.random()<.15||mark===2&&!enemy.shieldUsed&&damage>0){damage=0;enemy.shieldUsed=true;trialEffect+="　攻撃をかわした。";}
+      if(mark===4&&damage>=run.hp&&!enemy.survived){damage=run.hp-1;enemy.survived=true;trialEffect+="　防具の力で耐えた。";}
     }
     const lost=Math.min(run.hp,damage);
     run.hp=Math.max(0,run.hp-damage);
@@ -2670,13 +2852,31 @@ ${spell.effect}`,[
     const defeated=enemy;
     if(defeated.bioTrial){leaveBattle("生体戦で勝利。"+(defeated.hp>0?"動力停止。":"")+"実験前の状態に戻った。");return;}
     if(defeated.ctbTrial){leaveBattle("CTB試験体を倒した。試験終了。");return;}
+    if(defeated.hunt!=null){
+      const i=defeated.hunt,a=run.pack;
+      record().hunted=true;delete record().sites.trial;
+      a.trophies|=1<<i;
+      a.cores[i]++;
+      if(defeated.mutated)a.rareCores[i]++;
+      a.gold+=1000;
+      const extra=reward(defeated.mutated?4:3);
+      leaveBattle(bossNames[i]+"を倒した。"+coreName(i)+"を"+(defeated.mutated?2:1)+"個と1000 Gを入手。"+extra);
+      D.refresh();saveGame(slot+".auto");return;
+    }
     if(inSide()&&record().copies>0){
       record().copies--;delete record().sites[defeated.key];
       D.retreat(defeated.direction);
       leaveBattle("複製を倒した。残り"+(record().copies+1)+"体。再び進むと戦闘になる。");return;
     }
-    if(defeated.art==="dragon") run.ending=dragonLocked()?"rift":"sealed";
+    if(defeated.art==="dragon"){
+      run.ending=defeated.unbound?(dragonLocked()?"rift":"sealed"):"first";
+      if(!defeated.unbound)A.recover(run,"rift");
+    }
     record().defeated.add(defeated.key);
+    if(defeated.boss){
+      for(const o of run.pack.plates)if(o.place==="lost"){o.place="bag";o.locked=true;run.loot.add(o.id);}
+      for(const o of [...run.pack.lost])if(o.id!=="rift")A.recover(run,o.id);
+    }
     if(defeated.mutated)delete record().sites[defeated.key];
     run.xp+=defeated.xp;
     let leveled=false;
@@ -2828,6 +3028,7 @@ ${spell.effect}`,[
     if(!rift)record().defeated.delete(bosses[19]);
     openModal(rift?"B21F ／ UNINDEXED":"CHAPTER IV COMPLETE",rift?"存在しない階段":"竜の実行領域 踏破",
       rift?"竜が消えたあとも、青い格子だけが残った。扉の向こうから風が吹いてくる。\nこの先は階段で引き返せません。"
+        :run.ending==="first"?"竜の胸から欠刻の剣が抜け落ちた。剣を拾うと、迷宮全体が震えた。奥に道はない。いったん野営地へ戻ろう。"
         :"青い格子は順に消え、竜のいた場所に石壁が戻った。石門から戻れば再戦できる。欠刻の剣を装備し、汚染100で竜を倒そう。",[
         ...(rift?[command("存在しない階段を降りる","B21F ／ 生命・魔力を引き継ぐ",()=>{
           run.corruption=100;
