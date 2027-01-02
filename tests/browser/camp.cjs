@@ -12,7 +12,7 @@ try{browser=await chromium.launch({headless:true,executablePath:process.env.CHRO
  await page.goto("http://127.0.0.1:"+server.address().port+"/index.html");
  const click=label=>page.getByRole("button",{name:new RegExp("^"+label)}).first().click();
  await page.locator("#start").click();
- await click("魔法研究");
+ await click("魔法研究");await click("研究する");
  const node=name=>page.locator(".graph-node").filter({hasText:new RegExp("^"+name+"第")});
  await node("水生成").click();
  assert.ok(await page.locator(".research-detail button").isDisabled());
@@ -22,14 +22,14 @@ try{browser=await chromium.launch({headless:true,executablePath:process.env.CHRO
    await node(name).click();
    await click("研究する");
  }
- await page.locator("#dialogButtons button").last().click();
+ await page.locator("#dialogButtons button").last().click();if(await page.locator("#scene.interior:visible").count())await click("野営地へ");
  page.setDefaultTimeout(6500);
  await page.waitForTimeout(600);
  if(process.env.SHOTS)await page.screenshot({path:"/tmp/camp7.png"});
- await click("罠を補充");
- await click("石門へ");await click("探索へ進む");
+ await click("休息");await click("休む");
+ await click("石門");await click("探索へ進む");
  await click("進む");await click("進む");await click("右を向く");await page.waitForTimeout(350);
- await click("罠を仕込む");await click("霜の刻印");await click("水生成");
+ assert.match(await page.innerText("#commands"),/罠を仕込む/);await click("調べる");await click("霜の刻印");await click("水生成");
  if(process.env.SHOTS)await page.screenshot({path:"/tmp/setup7.png"});
  await click("準備を終える");await click("進む");
  const turn=()=>page.waitForFunction(()=>document.querySelector("#objective").textContent.includes("あなたの手番"));

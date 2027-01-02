@@ -24,7 +24,7 @@ try{browser=await chromium.launch({headless:true,executablePath:process.env.CHRO
    save.check=h;localStorage.setItem(key,JSON.stringify(save));
  });
  await page.reload();await click("続きから");await click("手動保存");
- await click("鍛冶");await click("鉄の剣");
+ await click("鍛冶屋");await click("武器を選ぶ");await click("鉄の剣");
  await page.locator(".weapon-art").evaluate(img=>img.decode());
  await page.screenshot({path:"/tmp/forge95.png"});
  await click("強化 ＋1");await click("強化する");await click("打ち直し.*鋼の剣");await click("打ち直す");
@@ -34,7 +34,7 @@ try{browser=await chromium.launch({headless:true,executablePath:process.env.CHRO
  await click("売却");await click("売却する");await click("閉じる");await click("システム");await click("冒険を保存");
  await page.reload();await click("続きから");await click("手動保存");await click("商人");await click("買い戻し");
  await click("樵の手斧");assert.match(await page.locator("#dialogText").innerText(),/490 G/);
- await click("戻る");await click("戻る");await click("石門へ");await click("探索へ進む");
+ await click("戻る");await click("戻る");await click("石門");await click("探索へ進む");
  await click("進む");await click("進む");await click("右を向く");await click("進む");
  await page.waitForFunction(()=>document.querySelector("#objective").textContent.includes("あなたの手番"));
  await page.locator("#commands").getByRole("button",{name:/^魔法/}).click();await click("物性");

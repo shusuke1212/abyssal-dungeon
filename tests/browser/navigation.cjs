@@ -15,7 +15,14 @@ try{browser=await chromium.launch({headless:true,executablePath:process.env.CHRO
  page.setDefaultTimeout(9000);
  const modal=page.locator("#modal");
  const back=()=>page.keyboard.press("Escape");
+ const positions=new Map();
  const check=async tag=>{
+   const pad=await page.locator("#commands button").evaluateAll(bs=>bs.map(b=>{const r=b.getBoundingClientRect();return [r.x,r.y,r.width,r.height]}));
+   assert.equal(pad.length,9,tag);
+   const key=JSON.stringify(page.viewportSize());
+   if(positions.has(key))assert.deepEqual(pad,positions.get(key),tag);
+   else positions.set(key,pad);
+   assert.equal(new Set(pad.map(r=>r[1])).size,3);
    const overflow=await page.evaluate(()=>Array.from(document.querySelectorAll("#commands button,.mast button")).filter(b=>b.offsetWidth&&(b.getBoundingClientRect().right>innerWidth+1||b.getBoundingClientRect().bottom>innerHeight+1||b.scrollWidth>b.clientWidth+1)).map(b=>b.innerText));
    console.log(tag,overflow);
    if(process.env.SHOTS)await page.screenshot({path:"/tmp/nav"+tag+".png"});
@@ -24,9 +31,18 @@ try{browser=await chromium.launch({headless:true,executablePath:process.env.CHRO
  for(const [width,height] of [[320,568],[1366,768],[390,844]]){
    await page.setViewportSize({width,height});await check("camp"+width);
  }
+ const press=i=>page.locator("#commands button").nth(i).click();
+ await press(2);await press(3);
+ assert.match(await page.innerText("#objective"),/鍛冶屋/);
+ await check("smith");await press(3);await press(4);await press(3);
+ assert.match(await page.innerText("#dialogTitle"),/鉄の剣/);
+ await press(5);await press(5);
+ for(const name of ["石門","商人","倉庫","訓練場","魔法研究","休息"]){
+   await click(name);await check(name);await press(5);
+ }
  await click("システム");await click("文字を大きくする");await back();await check("large");
  await click("システム");await click("標準の文字に戻す");await click("冒険を保存");
- await click("探索を再開");await click("手帳");assert.equal(await page.locator(".large-map").count(),1);
+ await click("石門");await click("探索へ進む");await click("手帳");assert.equal(await page.locator(".large-map").count(),1);
  await click("これまでの物語");await back();assert.equal(await page.innerText("#dialogTitle"),"手帳");
  await page.locator("#dismiss").click();assert.ok(!await modal.isVisible());
  await click("道具");await click("素材と異常片");await back();await back();
@@ -34,7 +50,7 @@ try{browser=await chromium.launch({headless:true,executablePath:process.env.CHRO
  await click("魔法研究");await click("魔導書");await click("お気に入り");
  assert.match(await page.innerText("#dialogText"),/お気に入り/);
  await click("習得済み");assert.ok((await page.innerText("#dialogButtons")).includes("リターン"));
- await back();await click("探索を再開");await check("hall");
+ await back();await click("野営地へ");await click("石門");await click("探索へ進む");await check("hall");
  for(const name of ["進む","進む","右を向く","進む"]){await click(name);await page.waitForFunction(()=>Dungeon.ready());}
  await page.waitForFunction(()=>document.querySelector("#objective").textContent.includes("あなたの手番"));
  await check("battle");

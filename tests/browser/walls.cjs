@@ -32,7 +32,7 @@ try{browser=await chromium.launch({headless:true,executablePath:process.env.CHRO
    await page.waitForTimeout(450);
    assert.equal(await page.innerText("#riskLabel"),"汚染");
    await page.screenshot({path:"/tmp/b"+(floor+1)+"wall.png"});
-   await click("障害物を調べる");
+   assert.match(await page.innerText("#commands"),/障害物を調べる/);await click("調べる");
    assert.doesNotMatch(await page.locator("#modal").innerText(),/古い木の柵|解除（試験）/);
    await page.locator("input[type=search]").fill("ファイアアロー");
    const fire=page.locator(".magic-choice").first();

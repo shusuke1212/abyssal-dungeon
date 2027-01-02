@@ -64,11 +64,11 @@ const cast=n=>{command('魔法');const search=find(get('dialogFields'),e=>e.tag=
  document.hidden=true;listeners.visibilitychange();const paused=hp();advance(60000);assert.equal(hp(),paused);
  document.hidden=false;listeners.visibilitychange();advance(1000);assert.equal(hp(),paused-3);
  // Clock advances when combat awaits input, but the combat turn is unchanged.
- get('start').click();command('野営地を歩く');await command('進む');command('右を向く');command('調べる');
+ get('start').click();click('scene','訓練場');click('scene','試射する');
  assert.match(get('objective').textContent,/ターン 1/);
  advance(3000);assert.match(get('worldTime').textContent,/00:00:03/);assert.match(get('objective').textContent,/ターン 1/);
- await command('退く');command('左を向く');for(let i=0;i<4;i++)await command('進む');
- click('dialogButtons','探索へ進む');assert.equal(get('dev').hidden,true);
+ await command('退く');command('戻る');click('scene','石門');
+ click('scene','探索へ進む');assert.equal(get('dev').hidden,true);
  const activeFixtures=new Map();const oldTick=Environment.tick;Environment.tick=(s,...args)=>{oldTick(s,...args);if(s.id==='P15'||s.id==='P17')activeFixtures.set(s.id,s.kind);};
  const start=Dungeon.key();advance(20000);assert.equal(activeFixtures.get('P15'),'flame');assert.equal(activeFixtures.get('P17'),'charged');assert.equal(Dungeon.key(),start);assert.equal(find(get('commands'),e=>e._text==='時間経過'),undefined);
  // B3F integrated UI, paired attacks and clock update with the menu open.

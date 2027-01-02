@@ -14,7 +14,7 @@ try{browser=await chromium.launch({headless:true,executablePath:process.env.CHRO
  await page.goto(base);
  const click=async label=>(await page.locator('#modal').isVisible()?page.locator('#modal'):page).getByRole('button',{name:new RegExp('^'+label)}).first().click();
  await page.locator("#start").click();
- await click("商人");await click("灯守の短剣");
+ await click("商人");await click("購入");await click("灯守の短剣");
  await click("売却する");
  const menu=page.locator("#dialogButtons");
  await click("鉄の剣");
@@ -27,7 +27,7 @@ try{browser=await chromium.launch({headless:true,executablePath:process.env.CHRO
  assert.match(await menu.innerText(),/★ 相棒/);
  await click("閉じる");await click("システム");await click("冒険を保存");
  await page.reload();await click("続きから");await click("手動保存");
- await click("倉庫");
+ await click("倉庫");await click("取り出す");
  await click("★ 相棒");await click("★ 保護を解除");await click("売却");await click("やめる");
  await click("売却");await click("売却する");
  assert.doesNotMatch(await menu.innerText(),/相棒/);

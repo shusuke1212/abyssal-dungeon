@@ -347,6 +347,7 @@
     const tabs=document.createElement("div");tabs.className="pack-tabs";
     for(const b of Array.from($("dialogButtons").children).slice(0,camp?3:2))tabs.append(b);
     $("dialogFields").append(tabs);
+    if(panelPad)setPanelPad(true);
     list.forEach((o,i)=>{
       const b=$("dialogButtons").children[i];
       const img=badge(o.id);img.alt="";img.className="gear-icon";b.prepend?.(img);
@@ -640,7 +641,7 @@
     const message="記録を復元した。"+(inSide()?paths.hints[floor().code]:story[Math.floor(run.floor/5)]);
     if(save.phase==="loft")ascend(save.pose);
     else if(save.phase==="camp"){
-      phase="camp";walking=false;
+      phase="camp";facility=null;selectedPlace=0;
       D.reset({...campsite,practiceTarget:run.practiceTarget},run.campMap,new Set(),new Set(),save.pose);
       note=message;render();
     }else{
@@ -1107,9 +1108,13 @@
     $("skillTree").disabled=busy||!!enemy?.bioTrial;
     $("note").textContent=note;
     const fighting=phase==="battle";
+    $("scene").hidden=phase!=="camp"||developer;
+    $("route").hidden=true;
+    $("skillTree").hidden=!$("scene").hidden;
+    $("commands").classList.toggle("fixed",!developer);
     $("system").disabled=busy||fighting||developer;
     $("gear").setAttribute("aria-label",(fighting?"携帯武器を選ぶ、":"現在の武器、")+equippedName());
-    $("gear").disabled=busy||(fighting&&!enemy.limit);
+    $("gear").disabled=busy||phase==="loft"||(fighting&&!enemy.limit);
     $("foeBody").classList.toggle("targetable",fighting&&!!enemy.limit&&!busy);
     window.Blade?.equip(fighting&&!developer&&!enemy.practice?run.weapon:"");
     $("commands").classList.toggle("encounter-intro",encounterIntro);
@@ -1120,7 +1125,7 @@
     if(!developer&&phase==="camp")$("objective").textContent="石門の野営地 ／ "+run.cycle+"周目";
     if(fighting&&initiative&&!busy) $("objective").textContent=`あなたの手番 ／ 敵の予兆 ${upcoming()}`;
     if(enemy?.practice) $("objective").textContent=`試射　ターン ${enemy.turn+1}${busy?" ／ 行動中":""}`;
-    $("hint").textContent=fighting?(hasLR()?"数字キー 1〜6 でも操作できます":"数字キー 1〜5 でも操作できます"):phase==="camp"?"右手の的で試射 ／ 魔導書は焚き火の南西":"矢印キーで移動・旋回　／　E で調べる";
+    $("hint").textContent=fighting?"数字キー 1〜6 でも操作できます":phase==="camp"?"":"矢印キーで移動・旋回　／　E で調べる";
     if(fighting) {
       choices=[
         command(({hammer:"叩く",pick:"穿つ",staff:"殴る",lance:"突く",trident:"突く",knife:"刺す",bow:"射る",crossbow:"射る",fist:"殴る",whip:"打つ",throw:"投げる"})[family()]||"斬る",`ダメージ ${damageFor("sword")}${initiative?" ／ "+waitLabel(actionLoad("sword")):""}`,()=>act("sword"),"accent",busy),
@@ -1145,29 +1150,26 @@
       else if(dragonLocked()) $("hint").textContent="欠刻の剣が崩壊を抑えている。今のうちに竜を倒す。";
       else if(corruptionCost("sword")) $("hint").textContent+=` ／ 通常行動の汚染＋${corruptionCost("sword")}%`;
 
-      if(enemy.limit){
+      if(!developer){
         const [attack,magic,guard,item,flee,cut]=choices;
-        choices=[attack,command("武器技","体勢を崩す",fencing,"accent",busy),magic,guard,
+        choices=[attack,command("武器技",cut?"欠刻":"体勢を崩す",()=>fencing(cut),"accent",busy||(!enemy.limit&&!cut)),magic,guard,
           command("道具",item.label+" "+(inVoid()?run.shards:run.tonics),()=>openModal("ITEM","道具","使うと手番が終わります。",[{...item,action:()=>{closeModal();item.action();}},command("戻る","",closeModal)]),"",busy),
-          command("部位と地形",(targetPart()?.name||"本体")+" ／ "+fieldNames[enemy.field],tactics,"",busy),
-          command("持ち替え","待ち時間は標準の半分",swapWeapons,"",busy),flee];
-        if(cut)choices.push(cut);
+          command("部位と地形",enemy.limit?(targetPart()?.name||"本体")+" ／ "+fieldNames[enemy.field]:"",tactics,"",busy||!enemy.limit),
+          command("持ち替え","待ち時間は標準の半分",swapWeapons,"",busy||!enemy.limit),flee];
+        if(!enemy.allies)choices.push(command("仲間","",()=>{},"",true));
       }
     }else{
       choices=[
         command("左を向く","←",()=>turn(-1)),
         command("進む","↑",()=>move(1),"accent"),
         command("右を向く","→",()=>turn(1)),
-        command(contextLabel(),"E",inspect),
+        command("調べる",contextLabel()==="調べる"?"E":contextLabel(),inspect),
         command("下がる","↓",()=>move(-1)),
         command("魔法","回復・探索",spellMenu,"magic-menu",busy)
       ];
-      if(phase==="camp"&&!developer){
-        if(!walking){choices=campActions();$("hint").textContent="";}
-        else choices.push(command("施設一覧","",campHall,"full"));
-      }
+      if(phase==="camp"&&!developer)choices=campActions();
       if(phase!=="loft"){
-        choices.push(command("装備",phase==="explore"&&record().left?.length?"拾える武器 "+record().left.length+"本":"武器・防具",equipment),
+        choices.push(command("装備","武器・防具",equipment),
           command("道具","薬・素材",()=>equipment("tools")));
         if(!developer)choices.push(command("手帳",phase==="camp"?"記録・図鑑":"地図・記録",journal));
       }
@@ -1183,10 +1185,10 @@
       if(D.ahead().tile==="G"&&!record().opened.has("gate"))$("hint").textContent="正面のゆがみを調べよう。踏み込むと危険。";
       if(D.ahead().tile==="Z")$("hint").textContent="琥珀色の光が揺れている。";
       $("objective").textContent=floor().name;
-      choices.push(command("分岐を移動","本編に戻る・階を選ぶ",()=>pathMenu(),"wide link-order",busy));
+      showRoute("分岐を移動",()=>pathMenu());
     }
     if(phase==="explore"&&towerFloor()&&D.current()==="S"){
-      choices.push(command("星見の回廊","上層へ",stairs,"wide link-order",busy));
+      showRoute("星見の回廊",stairs);
     }
     if(phase==="loft"){
       $("mode").textContent="ASTRAL GALLERY";
@@ -1194,7 +1196,8 @@
       $("objective").textContent=step===3?"開いた扉へ":sequence()+"　"+step+"/3";
       $("hint").textContent="紋章は足元で作動 ／ 昇降機は金色の扉";
       choices=choices.slice(0,6);
-      choices.push(command("入口へ戻る","回廊の進行は保持",()=>descend(false),"full link-order"));
+      choices.push(command("装備","",equipment,"",true),command("道具","",()=>equipment("tools"),"",true),command("手帳","",journal));
+      showRoute("入口へ戻る",()=>descend(false));
     }
 
     if(!developer&&fighting&&enemy.limit&&run.floor<3){
@@ -1204,9 +1207,39 @@
     const shortcuts=$("hint").textContent;
     $("hint").classList.toggle("shortcuts",shortcuts.startsWith("矢印キー")||/^数字キー[^／]+$/.test(shortcuts));
     if(!fighting)for(const c of choices)if(["E","↑","↓","←","→"].includes(c.detail))c.style+=" key";
-    $("commands").replaceChildren(...choices.map(createButton));
+    const buttons=choices.map((c,index)=>createButton({...c,action:()=>{
+      if(panelPad)return navigatePanel(index);
+      return c.action();
+    }}));
+    if(!developer&&phase==="explore"&&record().left?.length)buttons[6].dataset.count=record().left.length;
+    $("commands").replaceChildren(...buttons);
   }
-  let dismissAction=closeModal;
+  let dismissAction=closeModal,panelPad=false,panelIndex=0;
+  // Only ordinary facility lists share the direction pad. Confirmations and
+  // text inputs keep the modal focus trap and never inherit an action.
+  function panelButtons(){
+    return Array.from($("modal").querySelectorAll?.("#dialogFields button:not(:disabled),#dialogButtons button:not(:disabled)")||[]);
+  }
+  function navigatePanel(index){
+    if(index===5)return dismissAction();
+    const buttons=panelButtons();
+    if(!buttons.length)return;
+    if(index===3)return buttons[panelIndex]?.click();
+    if(index>4)return;
+    panelIndex=(panelIndex+([0,1].includes(index)?-1:1)+buttons.length)%buttons.length;
+    buttons.forEach((b,i)=>b.classList.toggle("pointed",i===panelIndex));
+    buttons[panelIndex].scrollIntoView({block:"nearest"});
+  }
+  function setPanelPad(enabled){
+    panelPad=enabled;panelIndex=0;
+    $("modal").classList.toggle("with-pad",enabled);
+    if(phase!=="camp"||!facility)return;
+    Array.from($("commands").children).slice(6).forEach((b,i)=>b.disabled=enabled||!!choices[i+6]?.disabled);
+    if(enabled){
+      $("commands").inert=false;
+      panelButtons()[0]?.classList.add("pointed");
+    }
+  }
   function openModal(kicker,title,body,options) {
     const back=options.find(o=>!o.disabled&&o.label==="戻る");
     $("dismiss").hidden=!back&&!options.some(o=>o.action===closeModal);
@@ -1227,23 +1260,29 @@
     const nodes=options.map(createButton);
     $("dialogButtons").replaceChildren(...nodes);
     $("modal").hidden=false;
+    $("scene").inert=true;$("route").inert=true;$("scene").setAttribute("aria-hidden","true");
     $("system").inert=true;$("gear").inert=true;
     $("commands").inert=true;
     $("sound").inert=true;
     $("dev").inert=true;
     $("skillTree").inert=true;
+    setPanelPad(!!facility&&phase==="camp"&&!$("dismiss").hidden&&
+      ["FORGE","SMITH","TRADE","PACK","RECLAIM","WEAPON"].includes(kicker));
     nodes.find(node=>!node.disabled)?.focus({preventScroll:true});
   }
   function closeModal() {
+    setPanelPad(false);
     menuEnvironment=null;bioMenuView=null;
     document.querySelector(".dialog").classList.remove("research-dialog");
     $("modal").hidden=true;
+    $("scene").inert=false;$("route").inert=false;$("scene").setAttribute("aria-hidden","false");
     $("system").inert=false;$("gear").inert=false;
     $("commands").inert=false;
     $("sound").inert=false;
     $("dev").inert=false;
     $("skillTree").inert=false;
-    if(!developer&&phase==="explore"&&!busy&&choices?.[3]?.action===inspect&&choices[3].label!==contextLabel())render();
+    if(!developer&&phase==="explore"&&!busy&&choices?.[3]?.action===inspect&&choices[3].detail!==(contextLabel()==="調べる"?"E":contextLabel()))render();
+    if(phase==="camp"&&facility)$("objective").textContent=places[selectedPlace][1]+"　"+run.pack.gold+" G";
     if(returnFocus?.isConnected) returnFocus.focus({preventScroll:true});
   }
   function turn(side) {
@@ -1253,6 +1292,7 @@
   }
   async function move(direction) {
     if(busy) return;
+    if(phase==="camp")return;
     if(phase==="loft"){const tile=D.step(direction);if(tile!==null)loftMove(tile);return;}
     const actionRun=run;watchedEnvironment=null;
     const origin=D.key(), ds=digitalHere(), p=dp();
@@ -1288,14 +1328,6 @@
       setNote("障害物に行く手を阻まれた。正面を向いて調べよう。");
       const target=direction===1?D.ahead().key:D.behind().key;
       if(record().environment[target])environmentEvent(target,true);
-      return;
-    }
-    if(phase==="camp"){
-      if(tile==="X") campsiteGate();
-      else{
-        S.play("step");
-        setNote(tile==="H"?"焚き火のそばだ。［調べる］で休む。":"");
-      }
       return;
     }
     if(tile==="X"){
@@ -1366,7 +1398,18 @@
     if(t==="S"&&run.floor===0&&front!=="Q")return "野営地へ戻る";
     return front==="Q"?"障害物を調べる":front==="X"?"階段を調べる":"調べる";
   }
+  function showRoute(label,action){
+    const b=$("route");b.hidden=false;b.disabled=busy;b.textContent=label;
+    b.onclick=()=>{if(!busy&&$("modal").hidden)action();};
+  }
   function inspect(){
+    if(!developer&&phase==="explore"&&towerFloor()&&D.current()==="S"&&!busy&&D.ready()){
+      openModal("ROUTE","行き先を選ぶ","",[
+        command("星見の回廊","",stairs),
+        command(contextLabel(),"",()=>{closeModal();inspectHere();}),
+        command("閉じる","",closeModal)]);
+      return;
+    }
     inspectHere();
     if(!developer&&phase==="explore"&&!busy&&$("modal").hidden)render();
   }
@@ -1375,16 +1418,6 @@
     if(Digital.stopped(digitalHere(),dp()))return;
     const key=D.key(), tile=D.current();
     if(phase==="loft"){if(D.ahead().tile==="X")loftMove("X");else setNote("床を踏む順序は "+sequence()+"。");return;}
-    if(phase==="camp"){
-      const target=D.ahead().tile;
-      if(target==="L") spellLibrary();
-
-      else if(target==="Y") practiceTarget();
-      else if(target==="X") campsiteGate();
-      else if(tile==="H"||target==="H") restAtCampfire("焚き火のそばで休んだ。生命と魔力が回復した。");
-      else setNote("焚き火が揺れている。石門の向こうは迷宮だ。");
-      return;
-    }
     const floorAction=!developer&&((tile==="C"&&!record().opened.has(key))||
       (tile==="R"&&!record().rested.has(key)&&(!inVoid()||inSide())));
     if(!floorAction&&anomaly(D.ahead().tile,D.ahead().key))return;
@@ -1625,6 +1658,7 @@
     if(busy)return;
     const current=phase==="camp"?Math.floor(run.deepest/5):chapter();
     openModal("JOURNAL","手帳","第"+(current+1)+"章　"+chapterNames[current],[
+      ...(phase==="explore"&&inSide()?[command("分岐を移動","",()=>pathMenu())]:[]),
       command("これまでの物語","異常片 "+run.bugs+" 個",()=>openModal("JOURNAL","消えた二人",story.slice(0,1+Math.floor(run.deepest/5)).map((t,i)=>"第"+(i+1)+"章　"+t+(run.progress[i*5+3].seen.has("memory")?"\n"+memories[i]:"")).join("\n\n"),[command("戻る","",journal)])),
       command("変異した敵","生き残った敵の場所・生命・能力",mutantList),
       command("探索の記録",run.cycle+"周目 ／ 分岐 "+run.memories.length+" / 6",()=>openModal("CAMP","探索の記録",paths.routes.map(([i,,levels,text],r)=>"B"+(i+1)+"F　"+(run.memories.includes(r)?text:run.progress[i].opened.has("portal")?"開通済み":run.progress[i].seen.has("portal")?"東に揺らぐ壁":run.cycle>1?"東の脇道を調べよう":"未発見")).join("\n"),[command("戻る","",journal)])),
@@ -1664,21 +1698,77 @@
     }),command("閉じる","",closeModal));
     openModal("SYSTEM","システム","記録と表示設定",options);
   }
-  let walking=false;
-  function campHall(){walking=false;closeModal();render();}
-  function campActions(){
-    const kit=supplies();
-    return [
-      command("探索を再開","B"+(run.deepest+1)+"Fへ",()=>enter(run.deepest,"石門をくぐり、迷宮へ踏み出した。"),"accent wide"),
-      command("石門へ","階を選ぶ",campsiteGate),
-      command("商人",run.pack.gold+" G",merchant),command("鍛冶","強化・分解",forgeMenu),command("倉庫","預ける・取り出す",()=>packMenu("vault")),
-      command("休息","回復と浄化",()=>restAtCampfire("焚き火のそばで休んだ。")),
-      command("訓練場","試射",practiceTarget),
-      command("罠を補充","各2個まで",()=>{for(const id of Object.keys(kit))kit[id]=Math.max(2,kit[id]);S.play("reward");render();},"",Object.values(kit).every(n=>n>=2)),
-      command("野営地を歩く","",()=>{walking=true;render();},"full")
-    ];
+  // The old camp map still validates positions in earlier saves. Navigation uses this scene only.
+  let facility=null,selectedPlace=0,selectedRow=0;
+  const places=[
+    ["gate","石門",51,16,"♜"],["shop","商人",16,32,"⚖"],["forge","鍛冶屋",83,32,"⚒"],
+    ["vault","倉庫",48,46,"▣"],["training","訓練場",84,57,"◎"],["study","魔法研究",18,68,"✧"],["rest","休息",54,82,"♨"]
+  ];
+  function campHall(){facility=null;closeModal();render();}
+  function visit(i){
+    if(busy||phase!=="camp"||!$("modal").hidden)return;
+    selectedPlace=i;facility=places[i][0];selectedRow=0;render();
   }
-
+  function campService(){
+    const o=held(),a=run.pack;
+    const smith=run.corruption>100?"おい、顔色が悪いぞ。":o?.plus>=A.costs.length?"俺にできるのは、ここまでだ。":
+      o?.uses>=35?"ずいぶん手になじんでるな。":gear[run.weapon].grade>=3?"どこでこんな物を拾った？":"今日は何を打つ？";
+    switch(facility){
+      case "gate":return ["最深部はB"+(run.deepest+1)+"F。",gateOptions()];
+      case "forge":return [smith,[command("武器を選ぶ","強化・打ち直し・分解",forgeMenu)]];
+      case "shop":return [a.sold.length?"手放した品も少しなら取ってあるよ。":"いい品が入ったよ。見ていくかい？",[
+        command("購入","",merchant),command("売却する","",()=>packMenu()),command("買い戻し","",buyMenu)]];
+      case "vault":return ["預けた品は、きちんと帳簿につけてあります。",[
+        command("預ける","",()=>packMenu("hand")),command("取り出す","",()=>packMenu("vault"))]];
+      case "training":return ["一振りごとの隙を確かめておけ。",[command("試射する","",practiceTarget)]];
+      case "study":return ["研究点はあと"+researchLeft()+"点。次は何を試す？",[
+        command("研究する","",()=>skillTreeMenu()),command("魔導書","",()=>spellLibrary())]];
+      case "rest":return [run.hp<hpMax()?"まずは温かいものを食べて。":"鍋の中、まだたっぷりあるよ。",[
+        command("休む","回復・浄化・罠の補充",()=>{
+          const kit=supplies();
+          for(const id of Object.keys(kit))kit[id]=Math.max(2,kit[id]);
+          S.play("reward");restAtCampfire("身体を休め、罠を各2個まで補充した。");campHall();
+        })]];
+    }
+  }
+  function campActions(){
+    const scene=$("scene"),list=[];
+    scene.className=facility?"interior":"grounds";
+    scene.style.backgroundImage="url(assets/camp/"+(facility||"home")+".webp)";
+    $("hint").textContent="";
+    if(facility){
+      const [line,items]=campService();
+      list.push(...items,command("野営地へ","",campHall));
+      $("objective").textContent=places[selectedPlace][1]+"　"+run.pack.gold+" G";
+      $("note").textContent=facility==="gate"?line:"「"+line+"」";
+    }else places.forEach(([,name,,,icon],i)=>list.push(command(name,icon,()=>visit(i))));
+    const nodes=list.map((c,i)=>{
+      const b=createButton(c);
+      if(!facility){b.style.left=places[i][2]+"%";b.style.top=places[i][3]+"%";}
+      b.setAttribute("aria-pressed",String(i===(facility?selectedRow:selectedPlace)));
+      return b;
+    });
+    scene.replaceChildren(...nodes);
+    function select(dx,dy){
+      if(facility)selectedRow=(selectedRow+dx+dy+list.length)%list.length;
+      else{
+        const [,,x,y]=places[selectedPlace];
+        let best=Infinity,next=selectedPlace;
+        places.forEach(([,,u,v],i)=>{
+          const forward=(u-x)*dx+(v-y)*dy,side=Math.abs((u-x)*dy-(v-y)*dx);
+          const score=forward+side*1.55;
+          if(forward>0&&side<=forward*1.5&&score<best){best=score;next=i;}
+        });
+        selectedPlace=next;
+      }
+      const index=facility?selectedRow:selectedPlace;
+      nodes.forEach((b,i)=>b.setAttribute("aria-pressed",String(i===index)));
+      if(facility)nodes[index].scrollIntoView?.({block:"nearest"});
+    }
+    return [command("←","",()=>select(-1,0)),command("↑","",()=>select(0,-1)),command("→","",()=>select(1,0)),
+      command("決定","",()=>list[facility?selectedRow:selectedPlace].action(),"accent"),command("↓","",()=>select(0,1)),
+      facility?command("戻る","",campHall):command("魔法","",spellMenu,"magic-menu")];
+  }
   function encounterAhead(){
     const key=D.ahead().key,id=floor().enemies[key];
     return !developer&&id&&id!=="root"&&!record().defeated.has(key)?id:null;
@@ -1748,7 +1838,7 @@
     $("floor").textContent="地上";
     $("place").textContent="石門の野営地";
     document.querySelector(".game").classList.remove("overflow");
-    phase="camp";walking=false;
+    phase="camp";facility=null;selectedPlace=0;
     enemy=null;initiative=null;activeActor=null;battleFinished=false;
     run.buffs={};
     busy=false;
@@ -2001,7 +2091,7 @@ ${spell.effect}`,[
       command("閉じる","",closeModal)
     ]);
   }
-  function campsiteGate() {
+  function gateOptions() {
     const options=[command("探索へ進む",`B${run.deepest+1}Fの入口へ`,()=>{
       closeModal();
       enter(run.deepest,"石門をくぐり、迷宮へ踏み出した。");
@@ -2013,8 +2103,7 @@ ${spell.effect}`,[
     if(!developer&&run.deepest<20)for(let i=5;i<run.deepest;i+=5){
       options.push(command("B"+(i+1)+"Fへ","章の入口・南の武器庫",()=>{closeModal();enter(i,"石門を抜けた。");}));
     }
-    options.push(command("野営地に残る","",closeModal));
-    openModal("STONE GATE","石門", "迷宮へ進みますか？",options);
+    return options;
   }
   function needsRecovery() {
     return run.hp<hpMax()||run.mp<mpMax();
@@ -2200,12 +2289,14 @@ ${spell.effect}`,[
     const statuses=BioLab.text(body).replace(/(\d+)秒/g,(_,n)=>(initiative?Math.ceil(CTB.remaining(initiative,+n)):+n)+"刻");
     return BioLab.result(castId?{...r,action:spellName(castId)}:r)+" ／ "+statuses;
   }
-  function fencing(){
+  function fencing(cut){
     const options=["swift","split",...(signature()?["special"]:[])].map(key=>{
       const t=key==="special"?signature():arts[key];
       const dmg=Math.ceil(damageFor("sword")*t.ratio);
       return command(t.name,t.detail+" ／ 威力 "+dmg+" ／ 敵の体勢を"+t.pressure+"削る ／ "+waitLabel(Math.round(actionLoad("sword")*t.load)),()=>{closeModal();act("sword",key);},"accent",!dmg);
     });
+    if(!enemy.limit)options.length=0;
+    if(cut)options.unshift({...cut,action:()=>{closeModal();return cut.action();}});
     openModal("SWORD ARTS","武器技",enemy.glitch?"防御で体勢を崩すと異常体にも刃が届きます。":"体勢を削り切ると敵の次の一手を封じ、次の武器攻撃は威力1.6倍。通常の斬撃は体勢を1、防御で受けた強打は2削る。",options.concat(command("戻る","",closeModal)));
   }
   function swapWeapons(){
@@ -2836,6 +2927,7 @@ ${spell.effect}`,[
     closeModal();
     newRun();
     $("opening").hidden=false;S.score?.("","");
+    $("scene").inert=true;$("route").inert=true;$("scene").setAttribute("aria-hidden","true");
     $("system").inert=true;$("gear").inert=true;
     $("commands").inert=true;
     $("sound").inert=true;
@@ -2848,13 +2940,14 @@ ${spell.effect}`,[
     floors.splice(0,floors.length,...(dev?originals:world));
     S.wake();
     $("opening").hidden=true;
+    $("scene").inert=false;$("route").inert=false;$("scene").setAttribute("aria-hidden","false");
     $("system").inert=false;$("gear").inert=false;
     $("commands").inert=false;
     $("sound").inert=false;
     $("dev").inert=false;
     $("skillTree").inert=false;
     newRun(first);
-    if(!first&&!dev) camp("まずは［魔法研究］で術を覚えよう。罠も無料で補充できる。");
+    if(!first&&!dev) camp("施設をタップ、または矢印で選んで決定。");
     clock.reset();$("worldTime").textContent="経過 "+WorldClock.format(0);if(!document.hidden)clock.resume();
   }
   // Absolute world ticks, not action turns. All registered obstacles share
@@ -3100,6 +3193,10 @@ ${Environment.describe(target)}`;
   });
   document.addEventListener("keydown",event=>{
     if(!$("modal").hidden){
+      if(panelPad&&!event.repeat){
+        const key={ArrowLeft:0,ArrowUp:1,ArrowRight:2,ArrowDown:4,e:3,E:3}[event.key];
+        if(key!==undefined){event.preventDefault();navigatePanel(key);return;}
+      }
       if(event.key==="Escape"&&!$("dismiss").hidden){dismissAction();return;}
       if(event.key==="Tab"){
         const buttons=Array.from($("modal").querySelectorAll("input, select, [tabindex='0'], button:not(:disabled):not([hidden])"));
@@ -3113,12 +3210,18 @@ ${Environment.describe(target)}`;
     if(!$("opening").hidden||event.repeat||event.ctrlKey||event.metaKey||event.altKey) return;
     if(phase==="battle"&&/^[1-6]$/.test(event.key)){
       const key=Number(event.key);
-      const choice=enemy.limit?choices[[0,2,3,4,7,hasLR()?8:1][key-1]]:choices[key-1];
+      const choice=!developer?choices[[0,2,3,4,7,1][key-1]]:choices[key-1];
       if(choice&&!choice.disabled) choice.action();
     }
     if(phase!=="explore"&&phase!=="camp"&&phase!=="loft") return;
     const actions={ArrowUp:()=>move(1),ArrowDown:()=>move(-1),ArrowLeft:()=>turn(-1),ArrowRight:()=>turn(1),e:inspect,E:inspect};
-    if(phase==="camp"&&!walking&&!developer)return;
+    if(phase==="camp"&&!developer){
+      if(event.key==="Enter"&&document.activeElement?.tagName==="BUTTON")return;
+      const index={ArrowLeft:0,ArrowUp:1,ArrowRight:2,ArrowDown:4,e:3,E:3,Enter:3}[event.key];
+      if(index!==undefined&&!busy){event.preventDefault();choices[index].action();}
+      if(event.key==="Escape"&&facility)campHall();
+      return;
+    }
     if(actions[event.key]){
       event.preventDefault();
       actions[event.key]();

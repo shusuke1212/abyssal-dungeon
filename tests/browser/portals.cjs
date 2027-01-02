@@ -30,7 +30,7 @@ try{browser=await chromium.launch({headless:true,executablePath:process.env.CHRO
    await page.waitForFunction(()=>Dungeon.ready());
    await page.waitForTimeout(500);
    if(cycle===1){
-     await click("空間を調べる");assert.match(await page.innerText("#note"),/揺れている/);
+     assert.match(await page.innerText("#commands"),/空間を調べる/);await click("調べる");assert.match(await page.innerText("#note"),/揺れている/);
      await page.screenshot({path:"/tmp/p1.png"});
    }
    await click("魔法研究");await click("全系統");
@@ -43,7 +43,7 @@ try{browser=await chromium.launch({headless:true,executablePath:process.env.CHRO
    await learn("解析");
    if(cycle===1)continue;
    await learn("復号");await page.locator("#dialogButtons button").last().click();
-   await click("空間を調べる");await click("解析");await click("分岐 1階へ");
+   assert.match(await page.innerText("#commands"),/空間を調べる/);await click("調べる");await click("解析");await click("分岐 1階へ");
    await click("システム");await click("冒険を保存");await page.reload();await click("続きから");await click("手動保存");
    assert.match(await page.innerText("#floor"),/分岐/);
    await page.screenshot({path:"/tmp/p2.png"});
@@ -61,7 +61,7 @@ try{browser=await chromium.launch({headless:true,executablePath:process.env.CHRO
  await page.reload();await click("続きから");await click("手動保存");
  await click("システム");await click("旧版の周回を引き継ぐ");await click("クリア済み・2周目に移行");
  assert.equal(await page.evaluate(()=>Dungeon.key()),"12,4");
- await click("空間を調べる");assert.match(await page.innerText("#dialogTitle"),/ポータル/);
+ assert.match(await page.innerText("#commands"),/空間を調べる/);await click("調べる");assert.match(await page.innerText("#dialogTitle"),/ポータル/);
  await page.evaluate(()=>{
    const k="abyss.campaign.1.auto",s=JSON.parse(localStorage.getItem(k)),d=JSON.parse(s.data);
    const id=SidePaths.maps.findIndex(f=>f.route===2&&f.n===5),f=SidePaths.maps[id];
@@ -73,7 +73,7 @@ try{browser=await chromium.launch({headless:true,executablePath:process.env.CHRO
    s.check=h;localStorage.setItem("abyss.campaign.1",JSON.stringify(s));
  });
  await page.reload();await click("続きから");await click("手動保存");
- await page.waitForFunction(()=>Dungeon.ready());await click("空間を調べる");
+ await page.waitForFunction(()=>Dungeon.ready());assert.match(await page.innerText("#commands"),/空間を調べる/);await click("調べる");
  assert.match(await page.innerText("#note"),/先に進めない/);
  await page.waitForTimeout(400);await page.screenshot({path:"/tmp/closed100.png"});
  console.log("PASS old cycle import and sealed side space");

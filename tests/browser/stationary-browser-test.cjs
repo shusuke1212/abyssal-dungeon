@@ -31,7 +31,7 @@ const root=path.resolve(__dirname,'..','..');
  await click('調べる');assert.match(await page.locator('#dialogText').textContent(),/安全な地面.*通行可/);await page.getByRole('button',{name:'再設置（試験）'}).click();
  assert.equal(await key(),'3,11');await click('調べる');assert.match(await page.locator('#dialogText').textContent(),/金属.*通行不可/);await page.getByRole('button',{name:'閉じる',exact:true}).click();
  await cast('腐食');await cast('時間加速');assert.match(await note(),/安全な地面.*通行可/);assert.equal(await key(),'3,11');await click('進む');assert.equal(await key(),'3,12');
- await page.reload();await page.locator('#start').click();await click('野営地を歩く');for(let i=0;i<5;i++)await click('進む');await page.getByRole('button',{name:/探索へ進む/}).click();
+ await page.reload();await page.locator('#start').click();await page.locator("#scene").getByRole("button",{name: /石門/}).tap();await page.getByRole('button',{name:/探索へ進む/}).click();
  assert.equal(await page.locator('#dev').isVisible(),false);assert.equal(await btn('時間経過').count(),0);
  const start=await key(),time=await page.locator('#worldTime').textContent();await page.waitForTimeout(1200);
  assert.equal(await key(),start);assert.notEqual(await page.locator('#worldTime').textContent(),time);assert.equal(errors.length,0,errors.join('\n'));

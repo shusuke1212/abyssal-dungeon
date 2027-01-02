@@ -12,13 +12,13 @@ try{browser=await chromium.launch({headless:true,executablePath:process.env.CHRO
  await page.goto("http://127.0.0.1:"+server.address().port+"/index.html");
  const click=label=>page.getByRole("button",{name:new RegExp("^"+label)}).first().click();
  await page.locator("#start").click();
- await click("魔法研究");await click("全系統");
+ await click("魔法研究");await click("研究する");await click("全系統");
  for(const name of "加熱 水流 腐食".split(" ")){
    await page.locator(".graph-node").filter({hasText:new RegExp("^"+name+"第")}).click();
    await click("研究する");
  }
- await page.locator("#dialogButtons button").last().click();
- await click("野営地を歩く");for(let i=0;i<5;i++)await click("進む");
+ await page.locator("#dialogButtons button").last().click();if(await page.locator("#scene.interior:visible").count())await click("野営地へ");
+ await click("石門");
  await click("探索へ進む");
  if(process.env.SHOTS)await page.screenshot({path:"/tmp/hall.png"});
  await click("進む");await click("進む");await click("右を向く");await click("進む");

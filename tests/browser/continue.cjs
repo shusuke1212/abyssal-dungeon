@@ -14,7 +14,7 @@ try{browser=await chromium.launch({headless:true,executablePath:process.env.CHRO
   await page.goto('http://127.0.0.1:'+server.address().port+'/index.html');
   const click=label=>page.getByRole("button",{name:new RegExp("^"+label)}).first().click();
   await page.locator("#start").click();
-  await click("野営地を歩く");for(let i=0;i<5;i++)await click("進む");
+  await click("石門");
   await click("探索へ進む");
   await click("右を向く");await click("進む");
   const pose=await page.evaluate(()=>Dungeon.position());

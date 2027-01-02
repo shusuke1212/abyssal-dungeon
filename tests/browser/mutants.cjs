@@ -34,7 +34,7 @@ try{browser=await chromium.launch({headless:true,executablePath:process.env.CHRO
  await page.locator(".magic-choice").filter({hasText:"インプラント"}).click();
  await page.waitForFunction(()=>document.querySelector("#spellStatus").textContent.includes("危険度"));
  await page.screenshot({path:"/tmp/mutcombat.png"});
- await click("退く");await click("罠を仕込む");await click("落石を仕込む");await click("準備を終える");
+ await click("退く");assert.match(await page.innerText("#commands"),/罠を仕込む/);await click("調べる");await click("落石を仕込む");await click("準備を終える");
  await click("システム");await click("冒険を保存");await page.reload();await click("続きから");await click("手動保存");
  await page.waitForFunction(()=>Dungeon.ready());await page.screenshot({path:"/tmp/mutmap.png"});
  await click("進む");await page.waitForFunction(()=>document.querySelector("#spellStatus").textContent.includes("再生停止中"));

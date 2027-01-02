@@ -80,7 +80,10 @@ async function walk(k){
     if(e.art==="golem"&&e.turn%3!==2&&!e.opening&&action==="sword")action="guard";
     if(action==="sword"&&e.limit&&!e.opening&&r.weapon!=="rift"&&e.hp>G.damageFor("sword")){await G.act("sword","split");continue;}
    }
-   await G.act(action);
+   assert.equal(get("commands").children.length,9);
+   if(action==="cut"&&r.weapon==="rift"){
+     command("武器技");await click("dialogButtons","欠刻");
+   }else await G.act(action);
   }
  }
 }
@@ -293,7 +296,7 @@ async function walk(k){
  console.log("PASS six armories, zero MP tool routes, loot and reload");
  get("start").click();G.enter(0,"",{x:1,y:5,dir:1});
  G.run.learnedSpells=new Set(["water","cool","genWater"]);
- command("罠を仕込む");first();
+ assert.match(get("commands").textContent,/罠を仕込む/);command("調べる");first();
  click("dialogButtons","水生成 → 水たまり");click("dialogButtons","準備を終える");
  G.resumeGame(G.encode());
  assert.ok(G.treeAllows("genWater")&&!G.treeAllows("fire"));
@@ -309,8 +312,7 @@ async function walk(k){
  assert.equal(G.run.pack.practice.cool,1);
  console.log("PASS save and resume before trap, consume once, refreeze and retreat");
  get('start').click();
- for(let i=0;i<5;i++)await G.move(1);
- first();
+ command("決定");command("決定");
  for(let n=0;n<30;n++){
   const r=G.run,f=Chapter.floors[n];
   if(!process.env.SWORD_ONLY)for(const id of "heat fire weather purify heal replace inject resistPoison antidote dry harden detect repair".split(" ")){if(!G.researchLeft())break;if(!r.learnedSpells.has(id))assert.ok(SkillTree.learn(id,r.learnedSpells),id);}
@@ -461,7 +463,7 @@ async function walk(k){
  assert.match(get("dialogText").textContent,/B1F/);first();click("dialogButtons","閉じる");
  revisit();Math.random=originalRandom;
  for(let i=0;i<7;i++){
-   command("罠を仕込む");click("dialogButtons","落石を仕込む");click("dialogButtons","準備を終える");
+   assert.match(get("commands").textContent,/罠を仕込む/);command("調べる");click("dialogButtons","落石を仕込む");click("dialogButtons","準備を終える");
    await G.move(1);
    if(!G.foe)break;
    assert.equal(G.foe.tier,4);assert.ok(G.foe.pinned);await G.act("flee");
@@ -480,7 +482,7 @@ async function walk(k){
  console.log("PASS wing dive, locked intent, brace and desperation");
  for(let c=0;c<6;c++){
    get('start').click();G.enter(c*5,'');
-   command('星見の回廊');first();
+   command('調べる');click('dialogButtons','星見の回廊');first();
    const map=G.balconies[c],order=G.patterns[c];
    const visited=new Set(),q=[[4,7,0,[]]];
    let route;

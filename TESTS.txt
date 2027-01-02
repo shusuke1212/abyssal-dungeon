@@ -138,6 +138,13 @@ tests/browser/navigation.cjs
 camp320 []
 camp1366 []
 camp390 []
+smith []
+石門 []
+商人 []
+倉庫 []
+訓練場 []
+魔法研究 []
+休息 []
 large []
 hall []
 battle []
@@ -245,4 +252,4 @@ tests/browser/walls.cjs
 PASS B24 and B29 from west and north: old save without wall data, research lock, axe and passage
 tests/world-clock-test.cjs
 PASS fixed time steps, catch-up, background pause, reset, clock format
-PASS 1.0 camp save -> 1.1, pose, gear, pack, spells, level, HP, MP, corruption, XP, lap and depth
+PASS 1.1 camp save -> 1.2, pose, gear, pack, spells, level, HP, MP, corruption, XP, lap and depth

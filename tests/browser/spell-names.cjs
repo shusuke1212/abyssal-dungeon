@@ -32,13 +32,13 @@ try{browser=await chromium.launch({headless:true,executablePath:process.env.CHRO
    }
  };
  await page.locator("#start").click();
- await click("魔法研究");await click("全系統");await check(".graph-node");assert.equal(await page.locator(".graph-node").count(),65);
- await page.locator("#dialogButtons button").last().click();
- await click("魔法研究");await click("全系統");await click("魔導書");await check("#dialogButtons button");
+ await click("魔法研究");await click("研究する");await click("全系統");await check(".graph-node");assert.equal(await page.locator(".graph-node").count(),65);
+ await page.locator("#dialogButtons button").last().click();if(await page.locator("#scene.interior:visible").count())await click("野営地へ");
+ await click("魔法研究");await click("研究する");await click("全系統");await click("魔導書");await check("#dialogButtons button");
  const book=await page.locator("#dialogButtons").innerText();
  for(const n of ["ファイアアロー","アイスニードル","サンダーボルト","ヒール","パワーアップ","パワーダウン","バリア","ポイズン","キュアポイズン","ポイズンガード","ヘイスト","スロウ","リターン","裂帛の風","解紋の糸"])assert.ok(book.includes(n),n);
- await page.locator("#dialogButtons button").last().click();
- await click("石門へ");await click("探索へ進む");
+ await page.locator("#dialogButtons button").last().click();if(await page.locator("#scene.interior:visible").count())await click("野営地へ");
+ await click("石門");await click("探索へ進む");
  await click("進む");await click("進む");await click("右を向く");await click("進む");
  await page.waitForFunction(()=>document.querySelector("#objective").textContent.includes("あなたの手番"));
  await page.locator("#commands").getByRole("button",{name:/^魔法/}).click();
