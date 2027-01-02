@@ -108,6 +108,13 @@ async function walk(k){
    assert.equal(G.run.progress[i-1].sites["1,2"].field,"water");
    G.resumeGame(G.encode());assert.equal(D.ahead().tile,"X");
  }
+ G.enter(19,"",{x:6,y:5,dir:1});
+ assert.equal(D.current(),"R");
+ G.run.hp=30;G.run.mp=3;
+ G.inspect();
+ assert.deepEqual([G.run.hp,G.run.mp,G.run.progress[19].rested.size],[30,3,0]);
+ assert.equal(get("commands").children.length,9);
+ console.log("PASS B20 former rest spot grants no recovery and keeps nine controls");
  console.log("PASS 19 upstairs landings, progress and save/load");
  get("start").click();
  const a=G.run.pack;

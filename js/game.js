@@ -1380,7 +1380,6 @@
     }else{
       const here=D.key();
       setNote(tile==="W"?"地図が壁を示したまま、向こう側へ出た。":tile==="C"&&!record().opened.has(here)?"足元に木箱がある。"
-        :tile==="R"&&!record().rested.has(here)?"残り火がある。"
         :tile==="S"&&run.floor===0?"石門に戻った。":"");
     }
     let key=D.key();
@@ -1434,7 +1433,6 @@
     if(facingUp())return run.floor?"上の階へ戻る":"野営地へ戻る";
     const t=D.current(),front=D.ahead().tile;
     if(t==="C"&&!record().opened.has(D.key()))return "宝箱を開ける";
-    if(t==="R"&&!record().rested.has(D.key())&&(!inVoid()||inSide()))return "休む";
     if(front==="O"||front==="Z"||(front==="G"&&!record().opened.has(paths.gateKey(floor(),D.ahead().key))))return "空間を調べる";
     if(encounterAhead())return "罠を仕込む";
     if(t==="S"&&run.floor===0&&front!=="Q")return "野営地へ戻る";
@@ -1461,8 +1459,7 @@
     const key=D.key(), tile=D.current();
     if(phase==="loft"){if(D.ahead().tile==="X")loftMove("X");else setNote("床を踏む順序は "+sequence()+"。");return;}
     if(facingUp()&&run.floor)return upstairs();
-    const floorAction=!developer&&((tile==="C"&&!record().opened.has(key))||
-      (tile==="R"&&!record().rested.has(key)&&(!inVoid()||inSide())));
+    const floorAction=!developer&&tile==="C"&&!record().opened.has(key);
     if(!floorAction&&anomaly(D.ahead().tile,D.ahead().key))return;
     if(!floorAction&&encounterAhead()){prepareAmbush();return;}
     if(tile==="S"&&run.floor===0&&D.ahead().tile!=="Q"){
@@ -1524,18 +1521,8 @@
       if(pickup)showArt(id);
       return;
     }
-    if(tile==="R"&&(!inVoid()||inSide())&&!record().rested.has(key)){
-      record().rested.add(key);D.refresh();
-      const hp=run.hp,mp=run.mp;
-      run.hp=Math.min(hpMax(),hp+28);
-      run.mp=Math.min(mpMax(),mp+7);
-      S.play("reward");
-      setNote(`小休止。生命＋${run.hp-hp} ／ 魔力＋${run.mp-mp}。`);
-      renderStats();
-      return;
-    }
     setNote(tile==="P"?"角の欠けた石柱。腰の高さに、爪で引いたような傷がある。"
-      :tile==="R"?"灰の下に火は残っていない。":"湿った石壁が、かすかに光っている。");
+      :"湿った石壁が、かすかに光っている。");
   }
   const icons="iron coat broadsword leather longsword mail silver pilgrim wardblade rift woven seamblade tracecoat bitblade runeplate voidmail trialdagger trialgreatsword rootmail tonic shard bug knife hatchet hammer lance staff pick trident frostaxe sickle".split(" ");
   function badge(id){

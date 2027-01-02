@@ -79,7 +79,7 @@ window.Dungeon = (() => {
   const themes=Array.from({length:6},(_,i)=>{
     const img=new Image();img.src="assets/stone"+i+".webp";return img;
   });
-  let currentFloor,rested,lights,nav;
+  let currentFloor,lights,nav,holes;
   let theme=0,upper=false;
   const campArt=new Image();campArt.src="assets/camp.webp";
   const masonry=[0,1,3].map(i=>{
@@ -95,7 +95,7 @@ window.Dungeon = (() => {
   }
   function reset(floor, explored, openedChests, burnedFixtures, spawn, environment={}, specimens={}, defeatedEnemies=new Set(),prepared={},spent=new Set(),navigation={}) {
     nav=navigation;
-    currentFloor=floor;rested=spent;lights=[];
+    currentFloor=floor;holes=[];lights=[];
     sites=prepared;
     env=environment;bio=specimens;defeated=defeatedEnemies;
     layout = floor.map;
@@ -111,9 +111,15 @@ window.Dungeon = (() => {
     fixtures = [];
     layout.forEach((row, y) => [...row].forEach((tile, x) => {
       if (tile === "S") pose = {x,y,dir:0};
-      if(tile==="S"&&nav.up)fixtures.push({x:x+.03,y:y+.5,type:"up"});
-      if(tile==="T")lights.push([x+.5,y+.5]);
-      const type = {V:"bio",Q:"obstacle", H:"campfire", L:"library", Y:"target", C:"chest", R:"rest", X:"gate", O:"portal",Z:"sealed",G:"fault"}[tile];
+      if(tile==="G"){
+        const key=x+","+y,code=floor.faults[key];
+        // Visual state only. Progress and interactions stay in the campaign.
+        if(code===2)holes.push(key);
+        else if(code!==5)fixtures.push({x:x+.5,y:y+.5,key,type:"fault",
+          state:Environment.create("D"+String(code).padStart(2,"0"))});
+      }
+      if(tile==="T"||tile==="R")lights.push([x+.5,y+.5]);
+      const type = {V:"bio",Q:"obstacle", H:"campfire", L:"library", Y:"target", C:"chest", O:"portal",Z:"sealed"}[tile];
       if (type) fixtures.push({x:x+.5,y:y+.5,type,key:`${x},${y}`,state:tile==="Y"?floor.practiceTarget:tile==="Q"?obstacles[`${x},${y}`]:null});
     }));
     for(const [key,id] of Object.entries(floor.enemies||{})){
@@ -247,29 +253,37 @@ window.Dungeon = (() => {
       view.fillStyle="#fffce8";view.beginPath();view.arc(x,y,r*.61,0,Math.PI*2);view.fill();
     }
   }
+  let stairs;
   function stairDoor(){
+    if(stairs)return stairs;
+    const panel=document.createElement("canvas");
+    panel.width=panel.height=512;
+    const g=panel.getContext("2d");
+    g.scale(512,512);
     // Inset the stairwell inside the existing carved stone arch.
-    view.scale(.51,.51);view.translate(-.5,-.5);
-    view.drawImage(props[2],0,0,1,1);
-    view.beginPath();view.moveTo(.38,.91);view.lineTo(.38,.23);
-    view.quadraticCurveTo(.5,.06,.64,.23);view.lineTo(.64,.91);view.clip();
-    const light=view.createRadialGradient(.5,.31,.04,.5,.31,.46);
+
+    g.drawImage(props[2],0,0,1,1);
+    g.beginPath();g.moveTo(.38,.91);g.lineTo(.38,.23);
+    g.quadraticCurveTo(.5,.06,.64,.23);g.lineTo(.64,.91);g.clip();
+    const light=g.createRadialGradient(.5,.31,.04,.5,.31,.46);
     light.addColorStop(0,"#fff9cf");light.addColorStop(.42,"#cbb78b");light.addColorStop(1,"#352a24");
-    view.fillStyle=light;view.fillRect(0,0,1,1);
+    g.fillStyle=light;g.fillRect(0,0,1,1);
     for(let i=0;i<10;i++){
       const y=.41+i*.027+i*i*.003,r=.046+i*.016;
-      view.fillStyle="hsl(34,17%,"+(68-6*i)+"%)";view.fillRect(.5-r,y,r*2,.09);
-      view.fillStyle="hsl(40,35%,"+(90-5*i)+"%)";view.fillRect(.5-r,y,r*2,.009+i*.001);
+      g.fillStyle="hsl(34,17%,"+(68-6*i)+"%)";g.fillRect(.5-r,y,r*2,.09);
+      g.fillStyle="hsl(40,35%,"+(90-5*i)+"%)";g.fillRect(.5-r,y,r*2,.009+i*.001);
     }
-    const shade=view.createLinearGradient(.38,0,.64,0);
+    const shade=g.createLinearGradient(.38,0,.64,0);
     for(const [at,color] of [[0,"#080604ed"],[.36,"#45270a11"],[.65,"#45270a00"],[1,"#0e0804eb"]])shade.addColorStop(at,color);
-    view.fillStyle=shade;view.fillRect(.38,.17,.26,.75);
+    g.fillStyle=shade;g.fillRect(.38,.17,.26,.75);
     if(themes[0].naturalWidth){
-      view.save();view.globalCompositeOperation="multiply";view.globalAlpha=.48;
-      view.drawImage(themes[0],.38,.41,.26,.52);view.restore();
+      g.save();g.globalCompositeOperation="multiply";g.globalAlpha=.48;
+      g.drawImage(themes[0],.38,.41,.26,.52);g.restore();
     }
-    view.fillStyle="#211710";view.beginPath();view.moveTo(.38,.15);view.lineTo(.43,.24);view.lineTo(.43,.82);view.lineTo(.38,.92);view.fill();
-    view.fillStyle="#b99965";view.fillRect(.427,.24,.004,.58);
+    g.fillStyle="#211710";g.beginPath();g.moveTo(.38,.15);g.lineTo(.43,.24);g.lineTo(.43,.82);g.lineTo(.38,.92);g.fill();
+    g.fillStyle="#b99965";g.fillRect(.427,.24,.004,.58);
+    if(themes[0].naturalWidth)stairs=panel;
+    return panel;
   }
   function draw(time,bob) {
     lastDraw = time;
@@ -304,7 +318,7 @@ window.Dungeon = (() => {
     const forwardX=Math.cos(camera.angle), forwardY=Math.sin(camera.angle);
     const plane=.71;
     const focal=w/(2*plane);
-    FloorPlane.draw(view,w,h,horizon,focal,camera,forwardX,forwardY,env,burned,digital,time,upper?layout:null,lights);
+    FloorPlane.draw(view,w,h,horizon,focal,camera,forwardX,forwardY,env,burned,digital,time,upper?layout:null,lights,holes.filter(k=>!opened.has(SidePaths.gateKey(currentFloor,k))));
     // Mirror the paving projection at the ceiling height, before drawing walls.
     if(!upper&&masonry[0].naturalWidth){
       view.save();
@@ -336,6 +350,17 @@ window.Dungeon = (() => {
         view.fillStyle=voidZone?"#c3e8e98a":digital>=2?"#63aab494":"#63aab477";
         if(section<2) view.fillRect(column,top,2,wallHeight);
         for(let i=1;i<=4;i++) view.fillRect(column,top+wallHeight*i/5,2,1);
+      }
+      // Sample the arch on the same ray and floor line as the stone wall.
+      if((hit.up||hit.down)&&props[2].naturalWidth){
+        const panel=hit.up?stairDoor():props[2];
+        const u=(hit.texture-.5)/.86+.5;
+        if(u>=0&&u<1){
+          const width=panel.width||panel.naturalWidth;
+          const height=panel.height||panel.naturalHeight;
+          const size=Math.min(wallHeight,1.09*focal/hit.distance);
+          view.drawImage(panel,u*(width-2),0,2,height,column,top+wallHeight-size,2,size);
+        }
       }
       // Sample light in world space so it stays on the masonry during turns.
       let bounce=0;
@@ -396,7 +421,7 @@ window.Dungeon = (() => {
         const state=env[item.key],art=state?Environment.visual(state,item.state):item.state;
         if(fixedObstacle(item,state,art,w,horizon,focal,dx,dy,reduced.matches?0:time))continue;
       }
-      const half=["bio","enemy","obstacle"].includes(item.type)?.82:item.type==="rest"?.32:item.type==="gate"?.47:.32;
+      const half=["bio","enemy","obstacle"].includes(item.type)?.82:item.type==="fault"?.64:.32;
       const left=Math.max(0,Math.floor((x-unit*half)/2));
       const right=Math.min(depth.length,Math.ceil((x+unit*half)/2));
       if(left>=right) continue;
@@ -408,14 +433,10 @@ window.Dungeon = (() => {
       view.clip();
       view.translate(x,horizon);
       view.scale(unit,unit);
-      if(item.type==="up"){
-        if(dx<-.7&&props[2].naturalWidth)stairDoor();
-        view.restore();continue;
-      }
       if(item.type==="portal"||item.type==="sealed"){
         particles(item.type==="sealed",time);view.restore();continue;
       }
-      const index={chest:opened.has(item.key)?1:0,gate:2,library:3,target:4,campfire:5}[item.type];
+      const index={chest:opened.has(item.key)?1:0,library:3,target:4,campfire:5}[item.type];
       const sprite=props[index];
       if(sprite?.naturalWidth){
         const scale=Math.min((half*2-.01)/sprite.naturalWidth,1.33/sprite.naturalHeight);
@@ -436,25 +457,6 @@ window.Dungeon = (() => {
       }else if(item.type==="enemy"||item.type==="bio"){
         const sample=bio[item.key]?.subject;
         MonsterShadow.draw(view,sample?.config.shape||item.state,reduced.matches?0:time,{neutral:sample?.config.shape==="neutral",stopped:sample?BioLab.stopped(sample):false});
-      }else if(item.type==="rest"||item.type==="campfire"){
-        // Charred logs sit on the paving. Only an unused rest spot glows.
-        const warm=!rested.has(item.key);
-        view.translate(0,FloorPlane.HEIGHT-.025);
-        view.fillStyle="#100d0bd9";view.beginPath();view.ellipse(0,0,.28,.065,0,0,Math.PI*2);view.fill();
-        for(let k=0;k<12;k++){
-          const a=k* Math.PI/6;
-          view.fillStyle=k%2?"#52473c":"#706355";view.beginPath();
-          view.ellipse(.215*Math.cos(a),.055*Math.sin(a)-.018,.045,.027,a*.1,0,Math.PI*2);view.fill();
-        }
-        for(let k=0;k<3;k++){
-          view.save();view.rotate((k-1)*.38);view.fillStyle="#241912";view.fillRect(-.14,-.055,.28,.045);
-          view.fillStyle=warm?"#ff9b49":"#564d43";view.fillRect(-.105,-.055,.19,.01);view.restore();
-        }
-        if(warm){
-          const glow=view.createRadialGradient(0,-.055,0,0,-.055,.23);
-          glow.addColorStop(0,"#ffae55bd");glow.addColorStop(1,"#ff591000");
-          view.fillStyle=glow;view.fillRect(-.24,-.29,.48,.48);
-        }
       }else if(item.type==="library"){
         view.fillStyle="#4a3025";
         view.fillRect(-.31,-.62,.62,1.24);
@@ -484,37 +486,8 @@ window.Dungeon = (() => {
           }
         }
       }else if(item.type==="fault"){
-        const t=reduced.matches?0:time*.001;
-        const code=currentFloor.faults[item.key];
-        const hue=228+(code*17)%86;
-        view.translate(0,.06);view.scale(.302,.54);
-        const halo=view.createRadialGradient(0,0,.05,0,0,1.05);
-        halo.addColorStop(0,"#040311");halo.addColorStop(.58,"#12102c");
-        halo.addColorStop(.84,"hsla("+hue+",90%,45%,.61)");halo.addColorStop(.93,"hsla("+hue+",92%,76%,.65)");halo.addColorStop(1,"transparent");
-        view.fillStyle=halo;view.fillRect(-1.05,-1.05,2.1,2.1);
-        for(let ring=0;ring<7;ring++){
-          view.beginPath();
-          for(let j=0;j<=96;j++){
-            const a=j*Math.PI/48,r=.95-ring*.09+.025*Math.sin(a*6+ring+t*2)+.024*Math.cos(a*3-t);
-            view.lineTo(Math.cos(a)*r,Math.sin(a)*r);
-          }
-          view.strokeStyle="hsla("+(hue+ring*5)+",90%,79%,"+(.95-ring*.13)+")";
-          view.lineWidth=ring===0?.018:.007;view.stroke();
-        }
-        for(let j=1;j<53;j++){
-          const a=j*27+t*.45,r=.2+.76*((j*13%53)/53);
-          view.fillStyle="hsla("+hue+",90%,85%,.8)";
-          view.fillRect(Math.cos(a)*r,Math.sin(a)*r,j%6?.018:.13,.009);
-        }
-        {
-          view.strokeStyle="#e1d5ff";view.lineWidth=.024;
-          view.beginPath();view.moveTo(0,-.36);view.lineTo(.36,0);view.lineTo(0,.36);view.lineTo(-.36,0);view.closePath();view.stroke();
-          view.fillStyle=view.strokeStyle;
-          for(let j=0;j<4;j++){
-            const size=(code&(1<<j)) ? .26 : .06;
-            view.fillRect((j-1.5)*.105-.024,-size/2,.048,size);
-          }
-        }
+        const art=Environment.visual(item.state,{id:item.state.id});
+        ObstacleArt.draw(view,art,item.state,reduced.matches?0:time);
       }else if(item.type==="chest"){
         view.fillStyle="#23190f";
         view.fillRect(-.26,.36,.52,.24);
@@ -601,9 +574,12 @@ window.Dungeon = (() => {
         y+=stepY;
         side=1;
       }
-    } while (cell(x,y)!=="#");
+    } while (cell(x,y)!=="#"&&cell(x,y)!=="X");
+    // Only the west face adjoining the entrance carries the up stair.
+    const up=nav.up&&!side&&stepX<0&&cell(x+1,y)==="S";
+    const down=cell(x,y)==="X";
     const crossing=side?camera.x+distance*dx:camera.y+distance*dy;
-    return {distance,side,texture:crossing-Math.floor(crossing)};
+    return {distance,side,up,down,texture:crossing-Math.floor(crossing)};
   }
   function drawMap() {
     map.setTransform(1,0,0,1,0,0);
@@ -613,7 +589,7 @@ window.Dungeon = (() => {
     for (const key of visited) {
       const [x,y]=key.split(",").map(Number);
       if(cell(x,y)==="W") continue;
-      map.fillStyle=cell(x,y)==="Q"&&!burned.has(key)&&!(env[key]?.id==="D05"&&!env[key].revealed)?(env[key]?Environment.visual(env[key],obstacles[key]).color:obstacles[key].color):({O:"#61ffec",Z:"#eda260",G:opened.has(SidePaths.gateKey(currentFloor,key))?"#8d7357":"#b980ff",S:"#c2ae86",C:"#bc9251",R:"#b16a4d",H:"#c68148",L:"#ab8869",Y:"#a96a52",X:"#d6b26e"})[cell(x,y)] ?? "#8d7357";
+      map.fillStyle=cell(x,y)==="Q"&&!burned.has(key)&&!(env[key]?.id==="D05"&&!env[key].revealed)?(env[key]?Environment.visual(env[key],obstacles[key]).color:obstacles[key].color):({O:"#61ffec",Z:"#eda260",G:opened.has(SidePaths.gateKey(currentFloor,key))?"#8d7357":"#b980ff",S:"#c2ae86",C:"#bc9251",H:"#c68148",L:"#ab8869",Y:"#a96a52",X:"#d6b26e"})[cell(x,y)] ?? "#8d7357";
       map.fillRect(x*12+1,y*12+1,10,10);
       const up=nav.up&&cell(x,y)==="S";
       if(up||cell(x,y)==="X"){

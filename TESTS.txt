@@ -14,6 +14,7 @@ tests/browser/camp.cjs
 PASS camp, field preparation, trap, ice and retreat
 tests/campaign.cjs
 PASS research required for all 65 nodes
+PASS B20 former rest spot grants no recovery and keeps nine controls
 PASS 19 upstairs landings, progress and save/load
 PASS full bag, cancel swap, protected spare retained, new weapon equipped in spare slot
 PASS output tiers, partial freeze, evaporation, MP rounding, battle forecast and one practice per cast
@@ -154,6 +155,7 @@ fight320 []
 PASS camp, system, journal, spell filters, shortcuts and viewport sizing
 tests/no-research.cjs
 PASS research required for all 65 nodes
+PASS B20 former rest spot grants no recovery and keeps nine controls
 PASS 19 upstairs landings, progress and save/load
 PASS full bag, cancel swap, protected spare retained, new weapon equipped in spare slot
 PASS output tiers, partial freeze, evaporation, MP rounding, battle forecast and one practice per cast
@@ -228,6 +230,8 @@ PASS old cycle import and sealed side space
 PASS mobile cycle gate, first portal, research, branch persistence and return
 tests/browser/research-save.cjs
 PASS cancel reset, full refund, single ticket spend, retained mastery after relearning, persistence
+tests/browser/scenery.cjs
+PASS floor lighting, exit, front/side/near entrance, 15 digital types including hidden wall, all cleared
 tests/shared-reactions-test.cjs
 PASS shared physical criteria, terrain conversion, creature damage, phases, resistance, power-stop, CTB status and null/unknown
 tests/skill-tree-test.cjs
@@ -258,4 +262,4 @@ tests/browser/walls.cjs
 PASS B3/B11 east approach and B24 and B29 from west and north: old save without wall data, research lock, axe and passage
 tests/world-clock-test.cjs
 PASS fixed time steps, catch-up, background pause, reset, clock format
-PASS 1.3 camp save -> 1.4, pose, gear, pack, spells, level, HP, MP, corruption, XP, lap and depth
+PASS 1.4 camp save -> 1.5, pose, gear, pack, spells, level, HP, MP, corruption, XP, lap and depth

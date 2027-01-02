@@ -15,13 +15,14 @@
      images.set(id,g.getImageData(0,0,SIZE,SIZE).data);
    };img.src="assets/tower"+id+".webp";
  }
- for(const key of Object.keys(colors)){if(['gap','D02'].includes(key))continue;const img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=c.height=SIZE;const g=c.getContext('2d'); // Crop only the material-dominated central foreground, not the scene edges.
+ for(const key of Object.keys(colors)){if(key==='gap')continue;const img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=c.height=SIZE;const g=c.getContext('2d'); // Crop only the material-dominated central foreground, not the scene edges.
  const sx=img.width*.28,sy=img.height*.48,sw=img.width*.44,sh=img.height*.47;g.drawImage(img,sx,sy,sw,sh,0,0,SIZE,SIZE);images.set(key,g.getImageData(0,0,SIZE,SIZE).data);};img.src=key==='normal'?'assets/crypt2.webp':'assets/obstacles/'+key+'.webp';}}
  let buffer=null;
- function draw(g,w,h,horizon,focal,camera,dx,dy,env,burned,digital,time,upper,lights=[]){
+ function draw(g,w,h,horizon,focal,camera,dx,dy,env,burned,digital,time,upper,lights=[],holes=[]){
  const top=Math.max(0,Math.floor(horizon)+1),rows=h-top;if(rows<=0)return;
  if(!buffer||buffer.width!==w||buffer.height!==rows)buffer=g.createImageData(w,rows);
  const data=buffer.data, tiles=new Map(), contacts=new Map();for(const [key,s] of Object.entries(env)){if(burned.has(key))continue;const m=material(s);if(!s.resolved&&['wood','metal','plant','icewall','rock','rubble'].includes(s.kind))contacts.set(key,s.kind);if(m!=='normal')tiles.set(key,{m,s,tex:images.get(m),color:colors[m]});}
+ for(const key of holes)tiles.set(key,{s:{},m:"D02",color:colors.D02});
  if(upper)upper.forEach((row,y)=>[...row].forEach((id,x)=>{
    if("012".includes(id))tiles.set(x+","+y,{s:{},m:"seal",tex:images.get(id)});
  }));
@@ -32,13 +33,21 @@
  if(m==='bridge'&&tile.s.roots&&Math.abs(Math.sin(u*25+v*9))<.16){r=84;b=111;c=41;}
  if(m==='solid'){const avg=(r+b+c)/3;r=avg*.85;b=avg*.88;c=avg*.94;} // extinguished lava is no longer glowing
  if(m==='hotwater'){r=r*.8+45;b=b*.65+18;c=c*.55;}
- if(m==='D02'||m==='gap'){r=3;b=3;c=7;}
+ if(m==='D02'||m==='gap'){
+   r=3;b=3;c=7;
+   const voidTex=m==='D02'&&images.get(m);
+   if(voidTex){
+     const i=(Math.floor(v*SIZE)*SIZE+Math.floor(u*SIZE))*4;
+     const alpha=voidTex[i+3]/255;
+     r+=voidTex[i]*alpha;b+=voidTex[i+1]*alpha;c+=voidTex[i+2]*alpha;
+   }
+ }
  if(tile?.s.electric||m==='charged'){if(Math.abs(Math.sin(u*24+v*12+Math.sin(v*45)*2+time/180))<.045){r=165;b=219;c=255;}}
  const edge=Math.min(u,1-u,v,1-v), seam=edge<Math.min(.045,Math.max(.009,step*.65))?.52:1;
  const shadow=contact ? 1-.38*Math.max(0,1-((u-.5)/.48)**2-((v-.5)/.40)**2)**2 : 1;
  if(m==='normal')for(const [lx,ly] of lights){
    const f=Math.max(0,1-((wx-lx)**2+(wy-ly)**2)/4)**2;
-   r+=f*(digital?8:44);b+=f*24;c+=f*(digital?36:8);
+   r+=f*(digital?22:62);b+=f*54;c+=f*(digital?83:39);
  }
  const l=light*seam*shadow*(m==='seal'?1.85:m==='lava'?1.5:1);const p=(j*w+x)*4;data[p]=r*l;data[p+1]=b*l;data[p+2]=c*l;data[p+3]=255;
  }}g.putImageData(buffer,0,top);
